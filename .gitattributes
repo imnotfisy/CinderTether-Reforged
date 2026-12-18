@@ -1,0 +1,10 @@
+* text=auto
+*.gd text eol=lf
+*.gdshader text eol=lf
+*.tscn text eol=lf
+*.godot text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.mp3 binary
+*.wav binary

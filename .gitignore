@@ -1,0 +1,9 @@
+.godot/
+*.tmp
+*.log
+*.exe
+*.pck
+*.zip
+__pycache__/
+.DS_Store
+Thumbs.db
