@@ -1,5 +1,7 @@
 extends RefCounted
 
+const CombatPatterns = preload("res://scripts/combat_patterns.gd")
+
 const WORLD = Vector2(720, 420)
 const LINKS = 11
 const STONE = [
@@ -331,6 +333,11 @@ func simulate_rope(dt: float):
 			old[i] = resolved_pos-resolved_vel
 	stone_speed = rope[LINKS].distance_to(old[LINKS])/dt
 
+func flick_rope(direction: Vector2):
+	var side = Vector2(-direction.y,direction.x)
+	var impulse = (direction+side*0.8).normalized()*2.5
+	old[LINKS] = rope[LINKS]-impulse
+
 func defeat(index: int, via_dash: bool):
 	var e = enemies[index]
 	if training:
@@ -423,7 +430,9 @@ func update_enemies(dt: float):
 					speed *= 1.75
 				elif e.timer>1.15: speed = 0
 			_: toward = unit(toward+Vector2(-toward.y,toward.x)*sin(e.phase)*0.35)
-		e.vel = e.vel.lerp(toward*speed,minf(1,dt*5))
+		var desired = toward*speed
+		if advanced: desired = CombatPatterns.tick(self,e,dt,toward,speed)
+		e.vel = e.vel.lerp(desired,minf(1,dt*5))
 		e.pos = project_point(e.pos+e.vel*dt,radius)
 		for j in range(i):
 			var d = e.pos-enemies[j].pos

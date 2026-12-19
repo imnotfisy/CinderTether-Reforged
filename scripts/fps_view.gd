@@ -4,6 +4,8 @@ const WALL = preload("res://assets/fps/wall.png")
 const HANDS = [preload("res://assets/fps/hand_flail.png"), preload("res://assets/fps/hand_blade.png"),
 	preload("res://assets/fps/hand_caster.png"), preload("res://assets/fps/hand_scatter.png")]
 const LEFT_HAND = preload("res://assets/fps/hand_left.png")
+const MAUL = preload("res://assets/fps/hand_maul.png")
+const BATONS = preload("res://assets/fps/hand_batons.png")
 const ENEMIES = [
 	preload("res://assets/fps/enemy_0.png"),preload("res://assets/fps/enemy_1.png"),
 	preload("res://assets/fps/enemy_2.png"),preload("res://assets/fps/enemy_3.png"),
@@ -59,11 +61,11 @@ func visible_line(sim, destination: Vector2) -> bool:
 	var hit = cast(sim.player,delta.normalized(),walls(sim))
 	return hit.x>=delta.length()-4
 
-func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float):
+func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float, pitch: float = 0.0):
 	var forward = Vector2.RIGHT.rotated(yaw)
 	var right = Vector2(-forward.y,forward.x)
 	var bob = sin(clock*12)*minf(2.0,sim.velocity.length()*0.015)
-	var horizon = HORIZON+bob
+	var horizon = HORIZON+bob+pitch*110
 	# Ceiling and floor use discrete bands to retain the pixel-art appearance.
 	for i in range(30):
 		var t = i/29.0
@@ -115,6 +117,7 @@ func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float):
 			if sw>0:
 				canvas.draw_texture_rect_region(s.tex,Rect2(col*3,top,3.1,h),
 					Rect2(sx,0,sw,s.tex.get_height()))
+	draw_threats(canvas,sim,forward,right,horizon)
 	# The chain is drawn behind the gauntlet and follows the swing animation.
 	var hand_pos = Vector2(173,75+bob)
 	var hand_scale = 1.9
@@ -131,6 +134,8 @@ func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float):
 			last = p
 		canvas.sprite("stone_0",tip,1.8)
 	var hand_tex: Texture2D = HANDS[weapon]
+	if weapon==1 and sim.melee_weapon==1: hand_tex = MAUL
+	if weapon==1 and sim.melee_weapon==2: hand_tex = BATONS
 	var recoil = Vector2(0,-kick*35)
 	canvas.draw_texture_rect(LEFT_HAND,Rect2(Vector2(-32,116+bob+kick*7),Vector2(90,100)*1.6),false)
 	canvas.draw_texture_rect(hand_tex,Rect2(hand_pos+recoil,Vector2(160,112)*hand_scale),false)
@@ -138,3 +143,26 @@ func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float):
 		canvas.draw_circle(hand_pos+Vector2(98,38)*hand_scale+recoil,8+kick*70,Color("#ffba57"))
 	canvas.draw_line(Vector2(234,121),Vector2(246,121),Color("#f4bb69"),1)
 	canvas.draw_line(Vector2(240,115),Vector2(240,127),Color("#f4bb69"),1)
+
+func project_threat(canvas, sim, pos: Vector2, forward: Vector2, right: Vector2, horizon: float, height: float, radius: float):
+	var delta = pos-sim.player
+	var z = delta.dot(forward)
+	if z<3: return
+	var x = 240+delta.dot(right)*FOCAL/z
+	if x<0 or x>=480: return
+	if z>depth[clampi(int(x/3),0,COLUMNS-1)]+3: return
+	var y = horizon+height*FOCAL/z
+	var r = clampf(radius*FOCAL/z,1,18)
+	canvas.draw_circle(Vector2(x,y),r,Color("#482b29"))
+	canvas.draw_circle(Vector2(x,y),maxf(1,r*0.65),Color("#ef8150"))
+
+func draw_threats(canvas,sim,forward: Vector2,right: Vector2,horizon: float):
+	for b in sim.bolts:
+		project_threat(canvas,sim,b.pos,forward,right,horizon,0,3)
+	for ring in sim.rings:
+		for i in range(28):
+			var p: Vector2 = ring.pos+Vector2.RIGHT.rotated(i*TAU/28)*ring.radius
+			project_threat(canvas,sim,p,forward,right,horizon,19,1.4)
+	for e in sim.enemies:
+		if e.get("pattern_windup",false):
+			project_threat(canvas,sim,e.pos,forward,right,horizon,-18,3)

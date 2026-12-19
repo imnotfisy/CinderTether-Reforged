@@ -10,6 +10,25 @@ func check(ok: bool, label: String):
 func _initialize():
 	call_deferred("run")
 
+func solve_puzzle(game):
+	var p = game.signal_puzzle
+	if p.kind==0:
+		for i in range(3):
+			for j in range(int(p.goal[i])): game.story_puzzle_press(i)
+	elif p.kind==1:
+		for mask in range(1,8):
+			var state = [0,0,0]
+			for i in range(3):
+				if mask & (1<<i):
+					for j in range(3):
+						if absi(i-j)<=1: state[j] = 1-int(state[j])
+			if state==p.goal:
+				for i in range(3):
+					if mask & (1<<i): game.story_puzzle_press(i)
+				break
+	else:
+		for i in p.sequence: game.story_puzzle_press(i)
+
 func run():
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
@@ -71,6 +90,7 @@ func run():
 						"visit","unlock":
 							game.sim.player = game.sim.project_point(stage.pos,8)
 							game.story_interact()
+							if game.mode=="story_puzzle": solve_puzzle(game)
 							check(game.mode=="story_dialogue","objective %d" % ch)
 						"fight":
 							while not game.sim.enemies.is_empty():

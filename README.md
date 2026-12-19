@@ -2,7 +2,13 @@
 
 A Godot 4.8 2D action game built with GDScript and the Compatibility renderer.
 
-## Version 1.1 development preview
+## Version 1.2 development preview
+
+Enable **Settings → Graphics → First Person** to use first-person movement throughout the hub, campaign, arenas, tutorial and expeditions. Mouse movement looks around, WASD moves relative to the camera, J or click attacks, Q/R cycles available weapons and E interacts. Chapter Two retains its original first-person presentation when the option is off.
+
+Campaign objectives now include phase dials, linked circuits and signal-order puzzles. Enemies telegraph varied attacks including volleys, lunges, targeted pulses and radial bursts. First-person combat supports the forge weapon you equipped, the momentum flail and the two ranged weapons as the campaign unlocks them.
+
+The separate CinderTether: Reloaded project is distributed independently.
 
 Chapter Two now plays in first person with mouse look, visible gauntlets, a flail, iron blade, Cinder Pulse and Ember Scatter. The remaining chapters retain the overhead momentum combat. The campaign still grants the flail before the first boss and unlocks dash after Chapter Two.
 
@@ -28,7 +34,7 @@ Each chapter has a hidden archive and a checkpoint. Completed chapters can be re
 - Q switches between melee and flail after the gate scene.
 - F11 toggles fullscreen.
 
-In Chapter Two, move the mouse to look around. WASD moves relative to the camera, J or left click attacks, and Q or R cycles weapons. E interacts with nearby objectives.
+In first person, move the mouse to look around. WASD moves relative to the camera, J or left click attacks, and Q or R cycles weapons. E interacts with nearby objectives. Click puzzle controls or press their number keys.
 
 In the campaign and expeditions, K or right click parries. C, X and V perform charged swing, ground slam and return strike once available. Expedition skills can be unlocked with points earned from runs. Space dashes when unlocked. In local co-op, player two uses the arrow keys to move, / to attack and . to dash. Player one presses E near a downed partner to revive them. Both players share the screen.
 
@@ -45,7 +51,8 @@ Install Godot 4.8 Standard, extract the source archive and import the folder con
 - `scripts/story_data.gd` contains the chapters, dialogue, journal and endings.
 - `scripts/campaign.gd` controls story progression, checkpoints, hub interactions and equipment.
 - `scripts/story_boss.gd` implements the five boss encounters.
-- `scripts/fps_controller.gd` and `scripts/fps_view.gd` implement Chapter Two's first-person controls and pixel renderer.
+- `scripts/fps_controller.gd` and `scripts/fps_view.gd` implement first-person controls and the pixel renderer.
+- `scripts/signal_puzzle.gd` and `scripts/combat_patterns.gd` implement interactive puzzles and enemy attack patterns.
 - `scripts/expeditions.gd` and `scripts/expedition_view.gd` implement the additional modes, progression and menus.
 - `scripts/campaign_view.gd` draws story interfaces and world markers.
 - `scripts/simulation.gd` contains movement, rope physics, melee and enemies.

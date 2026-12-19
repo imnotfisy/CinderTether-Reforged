@@ -137,9 +137,28 @@ def held_weapons():
         im.alpha_composite(base)
         im.save(ROOT/f"hand_{name}.png")
 
+def melee_variants():
+    for name in ("maul","batons"):
+        im=Image.new("RGBA",(160,112))
+        d=ImageDraw.Draw(im)
+        def p(points,c): d.polygon(points,fill=c,outline=INK,width=2)
+        p([(102,70),(91,65),(45,18),(49,13),(108,61)],MID)
+        d.line((48,18,96,62),fill=LIT,width=2)
+        if name=="maul":
+            p([(26,13),(37,3),(56,11),(65,23),(55,34),(33,25)],IRON)
+            p([(28,13),(38,7),(53,13),(57,20),(47,24),(31,19)],MID)
+            d.line((35,12,48,17),fill=GOLD,width=3)
+        else:
+            p([(22,3),(30,1),(57,31),(50,37)],IRON)
+            d.line((25,6,53,32),fill=LIT,width=2)
+            p([(65,55),(69,50),(88,70),(83,75)],GOLD)
+        im.alpha_composite(Image.open(ROOT/"hand_flail.png").convert("RGBA"))
+        im.save(ROOT/f"hand_{name}.png")
+
 wall()
 hand()
 hand(True)
 left_hand()
 held_weapons()
+melee_variants()
 for k in range(8): enemy(k)

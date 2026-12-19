@@ -295,7 +295,7 @@ func exp_total_rooms() -> int:
 		8: return 4
 	return 1
 
-func exp_physics(dt: float, input: Vector2, dash: bool, attack: bool):
+func exp_physics(dt: float, input: Vector2, dash: bool, attack: bool, view_aim: Vector2 = Vector2.ZERO):
 	exp_clock += dt
 	exp_room_clock += dt
 	exp_notice_time = maxf(0,exp_notice_time-dt)
@@ -304,8 +304,8 @@ func exp_physics(dt: float, input: Vector2, dash: bool, attack: bool):
 	if exp_p1_down: sim.invulnerable = 2
 	sim.secondary_target = exp_p2 if exp_kind==7 and not exp_p2_down else Vector2(INF,INF)
 	var scout = int(exp_data().character)==1
-	if scout: fps.tick(dt,sim)
-	sim.tick(dt,input,dash)
+	if scout and view_aim==Vector2.ZERO: fps.tick(dt,sim)
+	sim.tick(dt,input,dash,view_aim)
 	if exp_kind==7: exp_coop_tick(dt)
 	if attack and not exp_p1_down:
 		if scout: fps.fire(sim)

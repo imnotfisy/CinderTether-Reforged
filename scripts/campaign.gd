@@ -4,6 +4,11 @@ const StoryData = preload("res://scripts/story_data.gd")
 const Boss = preload("res://scripts/story_boss.gd")
 const FPS = preload("res://scripts/fps_controller.gd")
 var fps = FPS.new()
+const SignalPuzzle = preload("res://scripts/signal_puzzle.gd")
+var signal_puzzle = SignalPuzzle.new()
+var story_puzzle_done: Dictionary = {}
+var story_puzzle_key = ""
+var story_puzzle_secret = false
 var ng_plus_active = false
 const HUB_POINTS = [Vector2(265,175),Vector2(440,150),Vector2(435,285),Vector2(360,130),Vector2(285,295),Vector2(225,250)]
 const HUB_LABELS = ["Vela","Iven","Ash","Expedition gate","Archive","Mara"]
@@ -58,8 +63,10 @@ func setup_story_sim():
 func story_begin(chapter: int, step: int = 0, replay: bool = false):
 	story_active = true
 	story_chapter = clampi(chapter,0,4)
-	if story_chapter==1: fps.reset()
 	story_step = clampi(step,0,StoryData.CHAPTERS[story_chapter].stages.size()-1)
+	fps.reset()
+	if not story_has_rope(): fps.weapon = 1
+	story_puzzle_done.clear()
 	story_replay = replay
 	story_use_tether = true
 	selected_level = story_chapter
@@ -70,7 +77,57 @@ func story_begin(chapter: int, step: int = 0, replay: bool = false):
 	story_enter_stage()
 
 func is_fps_play() -> bool:
-	return story_active and story_chapter==1 and mode=="play"
+	return (run_active and profile.get("first_person",false) and mode in ["play","hub_play"]) or (story_active and story_chapter==1 and mode=="play")
+
+func fps_markers() -> Array:
+	var markers = []
+	if mode=="hub_play":
+		for i in range(HUB_POINTS.size()):
+			if i!=5 or (profile.story_done & 1):
+				markers.append([sim.project_point(HUB_POINTS[i],8),HUB_LABELS[i]])
+	elif story_active and mode=="play":
+		var stage = story_stage()
+		if stage.type in ["visit","unlock"]:
+			markers.append([sim.project_point(stage.pos,8),str(stage.label)])
+		if not (profile.story_journal & (1<<(story_chapter+5))):
+			markers.append([sim.project_point(StoryData.CHAPTERS[story_chapter].secret,8),"Hidden seam"])
+	return markers
+
+func fps_allowed() -> Array:
+	if mode=="hub_play": return [0]
+	if story_active:
+		if story_chapter>=1: return [0,1,2,3]
+		return [0,1] if story_has_rope() else [1]
+	if has_method("is_exp_play") and call("is_exp_play"):
+		return [2,3,0,1] if int(profile.exp_progress.get("character",0))==1 else [0,1]
+	return [0]
+
+func prepare_fps():
+	var allowed = fps_allowed()
+	if not fps.weapon in allowed: fps.weapon = allowed[0]
+
+func cycle_fps():
+	var allowed = fps_allowed()
+	fps.weapon = allowed[(allowed.find(fps.weapon)+1)%allowed.size()]
+	fps.cooldown = 0
+	if story_active: story_use_tether = fps.weapon==0
+
+func story_puzzle_open(key: String, secret: bool):
+	story_puzzle_key = key
+	story_puzzle_secret = secret
+	signal_puzzle.begin(story_chapter*19+story_step*7+(1 if secret else 0)+2)
+	mode = "story_puzzle"
+
+func story_puzzle_press(index: int):
+	if mode!="story_puzzle" or not signal_puzzle.press(index): return
+	story_puzzle_done[story_puzzle_key] = true
+	mode = "play"
+	if story_puzzle_secret:
+		profile.story_journal |= 1<<(story_chapter+5)
+		save_profile()
+		sim.tell("Hidden archive recovered",2)
+	else:
+		story_interact()
 
 func story_checkpoint():
 	if story_active and not story_replay:
@@ -86,6 +143,7 @@ func story_enter_stage():
 	sim.particles.clear()
 	sim.result = ""
 	story_hazard_clock = 0
+	if story_chapter==0 and story_step==5: fps.weapon = 0
 	sim.story_rope = story_has_rope() and story_use_tether
 	sim.story_dash = story_has_dash()
 	if sim.story_dash: sim.dash_ready = true
@@ -169,6 +227,7 @@ func story_dialogue_next(skip: bool = false):
 
 func story_hub():
 	story_active = false
+	fps.reset()
 	sim.start(1,false,false,profile)
 	sim.story_mode = true
 	run_active = true
@@ -215,12 +274,21 @@ func story_interact():
 			4: mode = "story_journal"
 			5: story_npc(5)
 	elif target.get("secret",false):
+		if profile.get("first_person",false):
+			if profile.story_journal & (1<<(story_chapter+5)):
+				sim.tell("Archive already recovered",2)
+			else: story_puzzle_open("secret",true)
+			return
 		story_secret_pos = Vector2(82,160)
 		story_secret_velocity = Vector2.ZERO
 		story_secret_taken = bool(profile.story_journal & (1<<(story_chapter+5)))
 		mode = "story_secret"
 	elif target.get("main",false):
 		var stage = story_stage()
+		var key = "stage_%d" % story_step
+		if stage.type=="visit" and not story_puzzle_done.has(key):
+			story_puzzle_open(key,false)
+			return
 		if stage.has("journal"):
 			profile.story_journal |= 1<<int(stage.journal)
 			save_profile()
@@ -286,6 +354,8 @@ func story_secret_tick(dt: float, input: Vector2):
 func story_action(id: String):
 	var parts = id.split(":")
 	match parts[0]:
+		"story_puzzle_press": story_puzzle_press(int(parts[1]))
+		"story_puzzle_cancel": mode = "play"
 		"story_hub": story_hub()
 		"story_hub_menu": mode = "story_hub_menu"
 		"story_hub_resume":

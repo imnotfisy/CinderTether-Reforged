@@ -142,9 +142,10 @@ func _draw():
 			box(Rect2(i*3,H-i*2-2,W-i*6,2),c)
 			box(Rect2(i*3,10,3,H-20),c)
 			box(Rect2(W-i*3-3,10,3,H-20),c)
-	if mode=="play":
-		if has_method("is_fps_play") and call("is_fps_play"): call("draw_fps_hud")
-		elif has_method("is_exp_play") and call("is_exp_play"): call("draw_exp_hud")
+	if has_method("is_fps_play") and call("is_fps_play"):
+		call("draw_fps_hud")
+	elif mode=="play":
+		if has_method("is_exp_play") and call("is_exp_play"): call("draw_exp_hud")
 		elif sim.story_mode and has_method("draw_story"): call("draw_story")
 		else: hud()
 	elif mode.begins_with("exp_") and has_method("draw_exp_menu"):
@@ -208,6 +209,9 @@ func world_view():
 	for e in sim.enemies:
 		if e.get("story_boss",false): continue
 		var p = e.pos.floor()-offset
+		if e.get("pattern_windup",false):
+			draw_arc(p,15+sin(clock*22)*2,0,TAU,24,EMBER,2)
+			if e.kind==4: draw_arc(Vector2(e.pattern_target)-offset,18,0,TAU,32,GOLD,2)
 		if not Rect2(-30,-30,540,330).has_point(p): continue
 		sprite(ENEMY_ART[e.kind],p,1.0,(sim.player-e.pos).angle()-PI/2)
 		if e.hp<e.max_hp or e.kind==3:
@@ -296,7 +300,7 @@ func title_view():
 	book_icon(Vector2(281,204))
 	panel(Rect2(274,228,194,34))
 	txt("ENDLESS BEST / W%02d" % profile.endless_best,Vector2(284,235))
-	txt("VERSION 1.1 DEV",Vector2(284,249),MUTED)
+	txt("VERSION 1.2 PREVIEW",Vector2(272,249),MUTED)
 
 func hud():
 	box(Rect2(0,0,W,22),INK)
@@ -449,6 +453,7 @@ func settings_view():
 		setting_row(111,"LIGHTING","ON" if profile.lighting else "OFF","lighting")
 		setting_row(144,"SCREEN SHAKE","ON" if profile.shake else "OFF","shake")
 		setting_row(177,"SHOW FPS","ON" if profile.show_fps else "OFF","show_fps")
+		setting_row(203,"FIRST PERSON","ON" if profile.first_person else "OFF","first_person")
 	else:
 		txt("SOUND EFFECTS VOLUME",Vector2(25,84))
 		button(Rect2(315,78,60,23),"-","volume:effects:-1")

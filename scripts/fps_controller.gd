@@ -5,6 +5,7 @@ const NAMES = ["FLAIL","IRON BLADE","CINDER PULSE","EMBER SCATTER"]
 const COOLDOWNS = [0.42,0.34,0.24,0.72]
 var renderer = Renderer.new()
 var yaw = 0.0
+var pitch = 0.0
 var weapon = 0
 var cooldown = 0.0
 var kick = 0.0
@@ -13,6 +14,7 @@ var chapter_session = false
 
 func reset():
 	yaw = 0
+	pitch = 0
 	weapon = 0
 	cooldown = 0
 	kick = 0
@@ -36,6 +38,7 @@ func tick(dt: float, sim):
 	sim.story_rope = weapon==0
 
 func fire(sim) -> bool:
+	if sim.training: return false
 	if cooldown>0 or sim.result!="": return false
 	if weapon>=2 and charge<(1 if weapon==2 else 3):
 		sim.events.append("menu")
@@ -44,7 +47,7 @@ func fire(sim) -> bool:
 	if weapon==1:
 		if not sim.try_melee(): return false
 	elif weapon==0:
-		hit_targets(sim,85,0.72,4.5+minf(3,sim.stone_speed/90))
+		sim.flick_rope(sim.aim)
 		sim.events.append("melee")
 	else:
 		charge -= 1 if weapon==2 else 3
@@ -66,6 +69,7 @@ func hit_targets(sim, reach: float, cone: float, damage: float):
 		var distance = delta.length()
 		if distance>reach or distance>=nearest: continue
 		if distance>1 and delta.normalized().dot(sim.aim)<cone: continue
+		if weapon>=2 and absf(pitch*110)>maxf(5,20*333.33/maxf(3,distance)/2): continue
 		if not renderer.visible_line(sim,e.pos): continue
 		nearest = distance
 		best = i

@@ -1,7 +1,24 @@
 extends "res://scripts/campaign.gd"
 
 func draw_fps_world():
-	fps.renderer.render(self,sim,fps.yaw,clock,fps.weapon,fps.kick)
+	fps.renderer.render(self,sim,fps.yaw,clock,fps.weapon,fps.kick,fps.pitch)
+	var forward = fps.forward()
+	var right = Vector2(-forward.y,forward.x)
+	for marker in fps_markers():
+		var delta: Vector2 = marker[0]-sim.player
+		var z = delta.dot(forward)
+		if z<3: continue
+		var x = 240+delta.dot(right)*(480.0/1.44)/z
+		var col = clampi(int(x/3),0,159)
+		if x<0 or x>=480 or z>fps.renderer.depth[col]+3: continue
+		var y = clampf(121+fps.pitch*110-650/z,40,195)
+		draw_circle(Vector2(x,y),4,INK)
+		draw_circle(Vector2(x,y),2,GOLD)
+		var label = str(marker[1]).to_upper().left(28)
+		var width = label.length()*6+8
+		var left = clampf(x-width/2,2,478-width)
+		box(Rect2(left,y-14,width,11),INK)
+		txt(label,Vector2(left+4,y-12),GOLD)
 
 func draw_fps_hud():
 	box(Rect2(0,0,W,21),INK)
@@ -9,34 +26,35 @@ func draw_fps_hud():
 	for i in range(sim.max_hp):
 		box(Rect2(46+i*9,6,7,9),LINE)
 		if i<sim.hp: box(Rect2(47+i*9,7,5,7),ACCENT)
-	txt("02 / IRON CAUSEWAY",Vector2(125,7),GOLD)
-	txt("HEADING %03d" % int(fposmod(rad_to_deg(fps.yaw),360)),Vector2(291,7),MUTED)
+	var heading = "ARENA"
+	if mode=="hub_play": heading = "SAFE HUB"
+	elif story_active: heading = "CH %d / %s" % [story_chapter+1,StoryData.NAMES[story_chapter]]
+	elif has_method("is_exp_play") and call("is_exp_play"): heading = "EXPEDITION"
+	txt(heading,Vector2(125,7),GOLD)
 	txt("ESC",Vector2(449,7),MUTED)
 	box(Rect2(0,248,W,22),INK)
 	box(Rect2(0,248,W,1),LINE)
-	txt(FPS.NAMES[fps.weapon],Vector2(8,257),GOLD)
+	var weapon_name = StoryData.WEAPONS[sim.melee_weapon].to_upper() if fps.weapon==1 else FPS.NAMES[fps.weapon]
+	txt(weapon_name,Vector2(8,257),GOLD)
 	txt("CHARGE %02d" % int(fps.charge) if fps.weapon>=2 else "J / CLICK ATTACK",Vector2(128,257),MUTED)
 	txt("Q / R SWITCH",Vector2(280,257),MUTED)
 	txt("E INTERACT",Vector2(400,257),GOLD)
-	var stage = story_stage()
-	var objective = str(stage.get("label","")).to_upper()
-	if not objective.is_empty():
-		box(Rect2(85,224,310,20),INK)
-		center(("E / " if not story_target().is_empty() else "OBJ / ")+objective,230,GOLD)
-	if stage.type in ["visit","unlock"]:
-		var delta: Vector2 = sim.project_point(stage.pos,8)-sim.player
-		var angle = wrapf(delta.angle()-fps.yaw,-PI,PI)
-		var marker_x = clampf(240+angle*160,12,468)
-		draw_colored_polygon(PackedVector2Array([Vector2(marker_x,31),Vector2(marker_x-5,24),Vector2(marker_x+5,24)]),GOLD)
-		if not story_target().is_empty():
-			txt("E / INTERACT",Vector2(205,204),GOLD)
-	if stage.type=="boss" and not story_boss.entity.is_empty():
-		var b = story_boss.entity
-		box(Rect2(95,23,290,13),INK)
-		box(Rect2(98,33,284*clampf(b.hp/b.max_hp,0,1),2),EMBER)
-		center(StoryData.BOSSES[story_chapter].to_upper(),25,GOLD)
-		txt("OPEN" if b.vulnerable else "GUARD",Vector2(392,26),GOLD)
-
+	if mode=="hub_play":
+		if not story_target().is_empty(): center("E / INTERACT",229,GOLD)
+		return
+	if story_active:
+		var stage = story_stage()
+		var objective = str(stage.get("label","")).to_upper()
+		if stage.type=="fight": objective += " / %d LEFT" % sim.enemies.size()
+		if not objective.is_empty():
+			box(Rect2(65,224,350,20),INK)
+			center(("E / " if not story_target().is_empty() else "OBJ / ")+objective,230,GOLD)
+		if stage.type=="boss" and not story_boss.entity.is_empty():
+			var b = story_boss.entity
+			box(Rect2(95,23,290,13),INK)
+			box(Rect2(98,33,284*clampf(b.hp/b.max_hp,0,1),2),EMBER)
+			center(StoryData.BOSSES[story_chapter].to_upper(),25,GOLD)
+			txt("OPEN" if b.vulnerable else "GUARD",Vector2(392,26),GOLD)
 func story_camera_offset() -> Vector2:
 	return Vector2(sin(story_line_time*0.7)*10,cos(story_line_time*0.6)*4)
 
@@ -148,6 +166,29 @@ func draw_story():
 		"story_fail": story_fail_view()
 		"story_complete": story_complete_view()
 		"story_secret": secret_view()
+		"story_puzzle": signal_puzzle_view()
+
+func signal_puzzle_view():
+	panel(Rect2(30,24,420,222))
+	txt("FIELD TERMINAL / SIGNAL CONTROL",Vector2(48,40),ACCENT)
+	var titles = ["PHASE ALIGNMENT","CIRCUIT ROUTING","SIGNAL ORDER"]
+	txt(titles[signal_puzzle.kind],Vector2(48,54),GOLD,2)
+	var instructions = ["Rotate each dial to its target phase.",
+		"Switch the lamps to the target pattern. Neighbours also toggle.",
+		"Transmit the four signals in the order shown."]
+	txt(instructions[signal_puzzle.kind],Vector2(48,88),TEXT)
+	if signal_puzzle.kind==2:
+		txt("ORDER / "+str(signal_puzzle.goal).replace("[","").replace("]",""),Vector2(48,112),GOLD)
+		txt("SENT / %d OF 4" % signal_puzzle.cursor,Vector2(48,128),MUTED)
+		for i in range(4):
+			button(Rect2(48+i*96,155,88,31),"SIGNAL %d" % i,"story_puzzle_press:%d" % i,str(i+1))
+	else:
+		for i in range(3):
+			var x = 48+i*128
+			txt("TARGET %d" % int(signal_puzzle.goal[i]),Vector2(x,115),GOLD)
+			button(Rect2(x,135,116,36),"STATE %d" % int(signal_puzzle.values[i]),"story_puzzle_press:%d" % i,str(i+1))
+		txt("Select a control or press its number.",Vector2(48,193),MUTED)
+	button(Rect2(48,213,150,20),"CANCEL","story_puzzle_cancel","ESC")
 
 func story_hud():
 	box(Rect2(0,0,W,22),INK)

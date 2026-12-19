@@ -11,7 +11,7 @@ func defaults() -> Dictionary:
 		"dash_unlocked":false,"tutorial_complete":false,"stone_tier":0,"rope_tier":0,
 		"stone_owned":1,"rope_owned":1,"stone_equipped":0,"rope_equipped":0,
 		"endless_best":0,"discovered":0,"display_mode":0,"resolution":1,"fps_index":1,
-		"vsync":false,"effects":2,"lighting":true,"shake":true,"show_fps":false,
+		"vsync":false,"first_person":false,"effects":2,"lighting":true,"shake":true,"show_fps":false,
 		"music_volume":0.48,"effects_volume":0.65,
 		"story_unlocked":0,"story_done":0,"story_cp_chapter":-1,"story_cp_step":0,
 		"story_journal":0,"story_endings":0,"story_weapon":0,"story_owned":1,
@@ -79,6 +79,12 @@ func verify_build():
 	ok = ok and exp_active and exp_boss_live
 	exp_finish(false)
 	ok = ok and mode=="exp_results"
+	action("first_person")
+	story_begin(0,1,true)
+	ok = ok and profile.first_person and is_fps_play()
+	sim.player = sim.project_point(story_stage().pos,8)
+	story_interact()
+	ok = ok and mode=="story_puzzle"
 	print("CinderTether build verification: ", "PASS" if ok else "FAIL")
 	sound.stop_all()
 	set_process(false)
@@ -160,6 +166,7 @@ func apply_settings():
 		DisplayServer.window_set_position(DisplayServer.screen_get_position(screen)+(DisplayServer.screen_get_size(screen)-RESOLUTIONS[profile.resolution])/2)
 
 func begin_run(level: int, endless: bool = false, training: bool = false):
+	fps.reset()
 	story_active = false
 	exp_active = false
 	ng_plus_active = false
@@ -178,21 +185,41 @@ func movement_input() -> Vector2:
 	if Input.is_physical_key_pressed(KEY_S): input.y += 1
 	return input
 
+func fps_markers() -> Array:
+	var markers = super.fps_markers()
+	if is_exp_play():
+		if not exp_terminal_used: markers.append([exp_terminal,"Relay"])
+		if not exp_worker_saved: markers.append([exp_worker,"Worker"])
+		if exp_kind in [6,8]: markers.append([exp_trader,"Trader"])
+		if exp_kind==7: markers.append([exp_p2,"Player two"])
+	return markers
+
 func _physics_process(dt):
 	if not initialized: return
 	if mode=="story_secret":
 		story_secret_tick(dt,movement_input())
 		return
 	if mode=="hub_play":
-		sim.tick(dt,movement_input(),false)
+		if is_fps_play():
+			prepare_fps()
+			sim.tick(dt,fps.move_input(movement_input()),false,fps.forward())
+		else: sim.tick(dt,movement_input(),false)
 		return
 	if mode!="play": return
 	var input = movement_input()
 	var was_exp = exp_active
 	if was_exp:
-		exp_physics(dt,input,dash_pending,story_attack_pending or Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		var attacking = story_attack_pending or Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)
+		if is_fps_play():
+			prepare_fps()
+			input = fps.move_input(input)
+			fps.tick(dt,sim)
+			exp_physics(dt,input,dash_pending,false,fps.forward())
+			if attacking and exp_active: fps.fire(sim)
+		else: exp_physics(dt,input,dash_pending,attacking)
 		story_attack_pending = false
 	elif is_fps_play():
+		prepare_fps()
 		input = fps.move_input(input)
 		fps.tick(dt,sim)
 		sim.tick(dt,input,dash_pending,fps.forward())
@@ -275,6 +302,7 @@ func _input(event):
 	if is_fps_play() and event is InputEventMouseMotion:
 		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
 			fps.yaw = wrapf(fps.yaw+event.screen_relative.x*0.0027,-PI,PI)
+			fps.pitch = clampf(fps.pitch+event.screen_relative.y*0.0027,-0.55,0.55)
 		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if mode=="exp_editor" and exp_editor_click(get_global_mouse_position()): return
@@ -295,6 +323,10 @@ func _input(event):
 		if key==KEY_F11:
 			profile.display_mode = 0 if profile.display_mode==2 else 2
 			apply_settings(); save_profile(); return
+		if mode=="story_puzzle":
+			if key in [KEY_1,KEY_2,KEY_3,KEY_4]: story_puzzle_press(key-KEY_1)
+			elif key==KEY_ESCAPE: mode = "play"
+			return
 		if mode=="story_dialogue":
 			if key in [KEY_ENTER,KEY_SPACE]: story_dialogue_next()
 			elif key==KEY_ESCAPE: story_dialogue_next(true)
@@ -316,7 +348,7 @@ func _input(event):
 			elif (story_active or exp_active) and key in [KEY_C,KEY_X,KEY_V,KEY_K]:
 				exp_special({KEY_C:0,KEY_X:1,KEY_V:2,KEY_K:3}[key])
 			elif is_fps_play() and key in [KEY_Q,KEY_R]:
-				fps.cycle()
+				cycle_fps()
 				sound.play_fx("menu")
 			elif exp_active and key==KEY_Q:
 				exp_weapon_switch()
@@ -428,7 +460,7 @@ func action(id: String):
 		"fps": profile.fps_index = (profile.fps_index+1)%5
 		"vsync": profile.vsync = not profile.vsync
 		"effects": profile.effects = (profile.effects+1)%3
-		"lighting","shake","show_fps": profile[parts[0]] = not profile[parts[0]]
+		"lighting","shake","show_fps","first_person": profile[parts[0]] = not profile[parts[0]]
 		"volume":
 			var key = "music_volume" if parts[1]=="music" else "effects_volume"
 			profile[key] = clampf(profile[key]+int(parts[2])*0.1,0,1)
