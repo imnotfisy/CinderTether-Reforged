@@ -1,4 +1,4 @@
-extends "res://scripts/campaign_view.gd"
+extends "res://scripts/expedition_view.gd"
 
 const Sound = preload("res://scripts/sound.gd")
 const SAVE_PATH = "user://save.json"
@@ -15,7 +15,7 @@ func defaults() -> Dictionary:
 		"music_volume":0.48,"effects_volume":0.65,
 		"story_unlocked":0,"story_done":0,"story_cp_chapter":-1,"story_cp_step":0,
 		"story_journal":0,"story_endings":0,"story_weapon":0,"story_owned":1,
-		"story_upgrade":0,"story_difficulty":1}
+		"story_upgrade":0,"story_difficulty":1,"exp_progress":{}}
 
 func _ready():
 	get_tree().auto_accept_quit = false
@@ -73,6 +73,12 @@ func verify_build():
 	ok = ok and not story_boss.entity.is_empty() and story_art.has("boss_4")
 	ok = ok and sound.tracks.size()==4 and sound.tracks[2].stream.get_length()>10 and sound.tracks[3].stream.get_length()>10
 	ok = ok and story_art.portrait_2.get_width()==128
+	story_begin(1,2,true)
+	ok = ok and story_chapter==1 and fps.renderer!=null
+	exp_start(0)
+	ok = ok and exp_active and exp_boss_live
+	exp_finish(false)
+	ok = ok and mode=="exp_results"
 	print("CinderTether build verification: ", "PASS" if ok else "FAIL")
 	sound.stop_all()
 	set_process(false)
@@ -155,6 +161,8 @@ func apply_settings():
 
 func begin_run(level: int, endless: bool = false, training: bool = false):
 	story_active = false
+	exp_active = false
+	ng_plus_active = false
 	selected_level = level
 	sim.start(level,endless,training,profile)
 	run_active = true
@@ -180,12 +188,27 @@ func _physics_process(dt):
 		return
 	if mode!="play": return
 	var input = movement_input()
-	sim.tick(dt,input,dash_pending)
+	var was_exp = exp_active
+	if was_exp:
+		exp_physics(dt,input,dash_pending,story_attack_pending or Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		story_attack_pending = false
+	elif is_fps_play():
+		input = fps.move_input(input)
+		fps.tick(dt,sim)
+		sim.tick(dt,input,dash_pending,fps.forward())
+		if story_attack_pending or Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			fps.fire(sim)
+		story_attack_pending = false
+	else:
+		sim.tick(dt,input,dash_pending)
 	dash_pending = false
 	if story_active:
-		story_tick(dt,Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
+		story_tick(dt,false if is_fps_play() else Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT))
 	for event in sim.events: sound.play_fx(event)
 	sim.events.clear()
+	if was_exp:
+		if sim.dirty: sim.dirty = false; save_profile()
+		return
 	if sim.dirty:
 		sim.dirty = false
 		save_profile()
@@ -209,7 +232,11 @@ func _physics_process(dt):
 func _process(dt):
 	if not initialized: return
 	clock += dt
+	exp_notice_time = maxf(0,exp_notice_time-dt)
 	pointer = get_global_mouse_position()
+	if not test_mode() and DisplayServer.get_name()!="headless":
+		var desired = Input.MOUSE_MODE_CAPTURED if is_fps_play() else Input.MOUSE_MODE_VISIBLE
+		if Input.mouse_mode!=desired: Input.mouse_mode = desired
 	if mode=="splash":
 		splash_time += dt
 		if splash_time>=3.5: finish_splash()
@@ -218,9 +245,10 @@ func _process(dt):
 	elif mode=="story_dialogue": story_line_time += dt
 	sound.target = 1 if mode in ["play","pause","result","tutorial_done"] or (mode=="settings" and settings_from=="pause") else 0
 	if story_active and mode in ["story_dialogue","story_choice"]: sound.target = 1
+	if exp_active: sound.target = 1
 	var in_story_hub = mode in ["hub_play","story_hub_menu","story_chapters","story_forge","story_journal"] or (mode=="story_dialogue" and story_after=="hub")
 	if in_story_hub: sound.target = 1
-	sound.shuffle_gameplay = story_active or in_story_hub or (run_active and sim.endless)
+	sound.shuffle_gameplay = story_active or in_story_hub or exp_active or (run_active and sim.endless)
 	sound.tension = 0
 	if story_active and mode=="play":
 		if story_stage().type=="boss": sound.tension = 2
@@ -244,15 +272,23 @@ func request_quit():
 
 func _input(event):
 	if not initialized: return
+	if is_fps_play() and event is InputEventMouseMotion:
+		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			fps.yaw = wrapf(fps.yaw+event.screen_relative.x*0.0027,-PI,PI)
+		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		if mode=="exp_editor" and exp_editor_click(get_global_mouse_position()): return
 		if mode=="splash": finish_splash(); return
 		if mode=="play":
-			if story_active: story_attack_pending = true
+			if story_active or exp_active: story_attack_pending = true
 			return
 		for i in range(buttons.size()-1,-1,-1):
 			if buttons[i].rect.has_point(get_global_mouse_position()):
 				action(buttons[i].action)
 				return
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_RIGHT and event.pressed and mode=="play" and sim.advanced:
+		exp_special(3)
+		return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key = event.keycode
 		if mode=="splash" and key in [KEY_ENTER,KEY_SPACE,KEY_ESCAPE]: finish_splash(); return
@@ -276,10 +312,24 @@ func _input(event):
 			elif key==KEY_SPACE: dash_pending = true
 			elif story_active and key==KEY_E: story_interact()
 			elif story_active and key==KEY_J: story_attack_pending = true
+			elif exp_active and key==KEY_J: story_attack_pending = true
+			elif (story_active or exp_active) and key in [KEY_C,KEY_X,KEY_V,KEY_K]:
+				exp_special({KEY_C:0,KEY_X:1,KEY_V:2,KEY_K:3}[key])
+			elif is_fps_play() and key in [KEY_Q,KEY_R]:
+				fps.cycle()
+				sound.play_fx("menu")
+			elif exp_active and key==KEY_Q:
+				exp_weapon_switch()
+			elif exp_active and key==KEY_E: exp_interact()
 			elif story_active and key==KEY_Q and story_has_rope():
 				sim.story_rope = not sim.story_rope
 				story_use_tether = sim.story_rope
 				sound.play_fx("menu")
+			return
+		if mode.begins_with("exp_"):
+			if key==KEY_ESCAPE:
+				if exp_active and mode!="exp_branch": mode = "play"
+				elif not exp_active: exp_go_menu("title" if mode=="exp_menu" else "exp_menu")
 			return
 		if mode.begins_with("story_"):
 			if key==KEY_ESCAPE:
@@ -317,6 +367,10 @@ func _input(event):
 		elif mode=="tutorial_done" and key==KEY_ENTER: action("levels")
 
 func action(id: String):
+	if id.begins_with("exp_"):
+		exp_action(id)
+		sound.play_fx("menu")
+		return
 	if id.begins_with("story_"):
 		story_action(id)
 		sound.play_fx("menu")
@@ -324,7 +378,7 @@ func action(id: String):
 	var parts = id.split(":")
 	match parts[0]:
 		"title":
-			mode = "title"; run_active = false; story_active = false; intro = 2
+			mode = "title"; run_active = false; story_active = false; exp_active = false; ng_plus_active = false; intro = 2
 		"levels":
 			story_hub()
 		"level": selected_level = int(parts[1])
@@ -341,7 +395,9 @@ func action(id: String):
 		"tab": setting_tab = int(parts[1])
 		"resume": mode = "play"
 		"restart":
-			if story_active:
+			if exp_active:
+				exp_start(exp_kind)
+			elif story_active:
 				story_begin(story_chapter,story_step,story_replay)
 			elif mode=="result" and sim.result=="won" and not sim.endless and sim.level<4:
 				begin_run(sim.level+1)

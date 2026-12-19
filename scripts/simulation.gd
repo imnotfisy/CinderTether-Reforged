@@ -32,6 +32,7 @@ var events = []
 var level = 0
 var wave = 0
 var hp = 6
+var max_hp = 6
 var score = 0
 var combo = 0
 var earned = 0
@@ -62,13 +63,35 @@ var message = ""
 var message_time = 0.0
 var dirty = false
 var rng = RandomNumberGenerator.new()
+var advanced = false
+var low_gravity = false
+var damage_mult = 1.0
+var move_mult = 1.0
+var secondary_target = Vector2(INF,INF)
+var parry_time = 0.0
+var parry_cooldown = 0.0
+var special_cooldown = 0.0
+var kills = 0
+var kill_kinds = [0,0,0,0,0,0,0,0]
+var dash_kills = 0
+var parries = 0
+var perfect_dodges = 0
+var wall_rebounds = 0
+var hazard_kills = 0
+var best_swing = 0.0
+var dodge_recorded = false
+var attack_category = -1
+var weapon_kills = [0,0,0]
+var flail_mod = 0
+var mastery_mults = [1.0,1.0,1.0]
 
 func _init():
 	layouts = JSON.parse_string(FileAccess.get_file_as_string("res://assets/art/layouts.json"))
 	rng.seed = 7281
 
 func link_length() -> float:
-	return f32(f32(f32(5.1) + f32(profile.rope_tier * f32(0.42))) * f32(ROPE[profile.rope_equipped].length))
+	var length = f32(f32(f32(5.1) + f32(profile.rope_tier * f32(0.42))) * f32(ROPE[profile.rope_equipped].length))
+	return length*([1.0,1.15,1.0,0.90][flail_mod] if advanced else 1.0)
 
 func f32(value: float) -> float:
 	# Vector2 components use single precision in the standard Godot build.
@@ -78,6 +101,27 @@ func stone_radius() -> float:
 	return (7.0 + profile.stone_tier * 0.8) * STONE[profile.stone_equipped].radius
 
 func start(which: int, is_endless: bool, is_training: bool, settings: Dictionary):
+	advanced = false
+	low_gravity = false
+	damage_mult = 1
+	move_mult = 1
+	secondary_target = Vector2(INF,INF)
+	parry_time = 0
+	parry_cooldown = 0
+	special_cooldown = 0
+	kills = 0
+	kill_kinds = [0,0,0,0,0,0,0,0]
+	dash_kills = 0
+	parries = 0
+	perfect_dodges = 0
+	wall_rebounds = 0
+	hazard_kills = 0
+	best_swing = 0
+	dodge_recorded = false
+	attack_category = -1
+	weapon_kills = [0,0,0]
+	flail_mod = 0
+	mastery_mults = [1.0,1.0,1.0]
 	profile = settings
 	story_mode = false
 	story_rope = false
@@ -108,6 +152,7 @@ func start(which: int, is_endless: bool, is_training: bool, settings: Dictionary
 		rope[i] = player - Vector2(i * link_length(),0)
 		old[i] = rope[i]
 	hp = 6
+	max_hp = 6
 	invulnerable = 1.6
 	dash_time = 0
 	trail_timer = 0
@@ -261,6 +306,7 @@ func simulate_rope(dt: float):
 	var length = link_length()
 	var retention = minf(f32(0.999),f32(f32(f32(0.994)+f32(profile.rope_tier*f32(0.001)))
 		+f32(ROPE[profile.rope_equipped].retention)))
+	if advanced: retention = minf(0.999,retention+[0.0,0.001,0.0002,-0.0005][flail_mod])
 	for i in range(1,LINKS+1):
 		var p = rope[i]
 		rope[i] = p + (p-old[i])*(0.9985 if i == LINKS else retention)
@@ -273,6 +319,7 @@ func simulate_rope(dt: float):
 			if dist < 0.0001: continue
 			var wa = 0.0 if i == 1 else 1.0
 			var wb = f32(0.25/f32(STONE[profile.stone_equipped].mass)) if i == LINKS else 1.0
+			if advanced and i==LINKS and flail_mod==2: wb *= 0.7
 			var correction = delta*f32(f32(f32(dist-length)/dist)/f32(wa+wb))
 			rope[i-1] += correction*wa
 			rope[i] -= correction*wb
@@ -296,6 +343,10 @@ func defeat(index: int, via_dash: bool):
 			result = "training_done"
 		return
 	discover(e.kind)
+	kills += 1
+	kill_kinds[e.kind] += 1
+	weapon_kills[attack_category if attack_category>=0 else 0 if story_rope else 1] += 1
+	if via_dash: dash_kills += 1
 	if not via_dash and (story_dash if story_mode else profile.dash_unlocked): dash_ready = true
 	combo += 1
 	combo_time = 2.2
@@ -340,8 +391,12 @@ func update_enemies(dt: float):
 		e.lock -= dt
 		e.timer -= dt
 		e.phase += dt*3
-		var toward = unit(player-e.pos)
+		var target = player
+		if advanced and secondary_target.is_finite() and secondary_target.distance_to(e.pos)<player.distance_to(e.pos):
+			target = secondary_target
+		var toward = unit(target-e.pos)
 		var speed = [37.0,52.0,27.0,31.0,32.0,68.0,24.0,34.0][e.kind]*(1+level*0.055+(minf(1.1,wave*0.018) if endless else 0))
+		if e.get("elite",false): speed *= 1.16
 		if story_mode: speed *= [0.62,0.76,0.88][story_difficulty]
 		match int(e.kind):
 			4:
@@ -376,7 +431,9 @@ func update_enemies(dt: float):
 			if dist>0 and dist<radius+10:
 				e.pos += d/dist*(radius+10-dist)*dt*4
 		if (not story_mode or story_rope) and e.lock<=0 and tip.distance_to(e.pos)<radius+stone_radius() and stone_speed>58:
-			e.hp -= clampf(stone_speed/65,1,3.6)*(1+profile.stone_tier*0.32)*STONE[profile.stone_equipped].damage
+			var impact = clampf(stone_speed/65,1,3.6)*(1+profile.stone_tier*0.32)*STONE[profile.stone_equipped].damage
+			if advanced and flail_mod==2: impact *= 1.2
+			e.hp -= damage_amount(e,impact)
 			e.lock = 0.27
 			camera_shake = 0.11
 			burst(tip,Color("#f3be63"),13,85)
@@ -384,22 +441,30 @@ func update_enemies(dt: float):
 			if e.hp<=0:
 				defeat(i,false)
 				continue
+		if dash_time>0 and player.distance_to(e.pos)<radius+18 and advanced and not dodge_recorded:
+			perfect_dodges += 1
+			dodge_recorded = true
 		if dash_time<=0 and player.distance_to(e.pos)<radius+5: hurt()
 
-func tick(dt: float, input: Vector2, dash_pressed: bool):
+func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vector2.ZERO):
 	if result != "": return
+	parry_time = maxf(0,parry_time-dt)
+	parry_cooldown = maxf(0,parry_cooldown-dt)
+	special_cooldown = maxf(0,special_cooldown-dt)
 	invulnerable -= dt
 	combo_time -= dt
 	camera_shake = maxf(0,camera_shake-dt)
 	message_time -= dt
 	if combo_time<=0: combo = 0
 	if input.length_squared()>1: input = input.normalized()
-	if input.length_squared()>0: aim = input.normalized()
+	if view_aim.length_squared()>0: aim = view_aim.normalized()
+	elif input.length_squared()>0: aim = input.normalized()
 	dash_time = maxf(0,dash_time-dt)
 	if training and training_step==2 and dash_time<=0: dash_ready = true
 	if dash_pressed and dash_ready and (story_dash if story_mode else (training or profile.dash_unlocked)):
 		dash_dir = unit(input) if input.length_squared()>0 else aim
 		dash_time = 0.23
+		dodge_recorded = false
 		dash_ready = false
 		camera_shake = 0.08
 		events.append("dash")
@@ -409,8 +474,8 @@ func tick(dt: float, input: Vector2, dash_pressed: bool):
 			dummy()
 			tell("TRAINING / DASH HIT",2)
 	velocity += input*540*dt
-	velocity *= exp(-(2.5 if input.length_squared()>0 else 5.2)*dt)
-	velocity = velocity.limit_length(155)
+	velocity *= exp(-(0.65 if low_gravity else 2.5 if input.length_squared()>0 else 5.2)*dt)
+	velocity = velocity.limit_length(155*move_mult)
 	if dash_time>0:
 		velocity = dash_dir*430
 		trail_timer -= dt
@@ -421,6 +486,13 @@ func tick(dt: float, input: Vector2, dash_pressed: bool):
 	resolve_motion(player+velocity*dt,velocity,6,0.05)
 	player = resolved_pos
 	velocity = resolved_vel
+	if advanced and dash_time>0 and velocity.length()<400:
+		if absf(velocity.x)<absf(dash_dir.x*400): dash_dir.x *= -1
+		if absf(velocity.y)<absf(dash_dir.y*400): dash_dir.y *= -1
+		dash_dir = unit(dash_dir)
+		velocity = dash_dir*430
+		wall_rebounds += 1
+		events.append("dash")
 	# The original character faces the last movement input, even when sliding
 	# or touching a wall. Smooth only the artwork between input directions.
 	facing_angle = lerp_angle(facing_angle,aim.angle(),1-exp(-55*dt))
@@ -430,6 +502,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool):
 			training_step = 1
 			tell("TRAINING / DASH",2)
 	simulate_rope(dt)
+	best_swing = maxf(best_swing,stone_speed)
 	camera = camera.lerp(player,1-exp(-6*dt))
 	camera.x = clampf(camera.x,240,480)
 	camera.y = clampf(camera.y,135,285)
@@ -446,20 +519,37 @@ func tick(dt: float, input: Vector2, dash_pressed: bool):
 		b.pos += b.vel*dt
 		b.life -= dt
 		if project_point(b.pos,3).distance_squared_to(b.pos)>0.01: b.life = 0
-		if b.pos.distance_to(player)<9:
-			if dash_time<=0: hurt()
-			b.life = 0
+		if b.pos.distance_to(player)<9 and not b.get("friendly",false):
+			if advanced and parry_time>0 and not b.get("friendly",false):
+				b.vel = -b.vel
+				b.friendly = true
+				parries += 1
+				events.append("hit")
+			else:
+				if dash_time<=0 and not b.get("friendly",false): hurt()
+				b.life = 0
+		if b.get("friendly",false):
+			for j in range(enemies.size()-1,-1,-1):
+				var e = enemies[j]
+				if b.pos.distance_to(e.pos)<RADII[e.kind]+4:
+					if not e.get("story_boss",false) or e.get("vulnerable",true):
+						e.hp -= damage_amount(e,5)
+					b.life = 0
+					if e.hp<=0 and not e.get("story_boss",false): defeat(j,false)
+					break
 		if b.life<=0: bolts.remove_at(i)
 	for i in range(rings.size()-1,-1,-1):
 		var r = rings[i]
 		r.radius += 80*dt
 		if not r.hit and absf(player.distance_to(r.pos)-r.radius)<7:
 			r.hit = true
-			hurt()
+			if advanced and parry_time>0:
+				parries += 1
+			elif dash_time<=0: hurt()
 		if r.radius>125: rings.remove_at(i)
 	for i in range(pickups.size()-1,-1,-1):
 		if player.distance_to(pickups[i].pos)<15:
-			hp = mini(6,hp+2)
+			hp = mini(max_hp,hp+2)
 			pickups.remove_at(i)
 			events.append("heal")
 	for i in range(particles.size()-1,-1,-1):
@@ -485,8 +575,42 @@ func try_melee() -> bool:
 		var radius = RADII[e.kind]
 		if delta.length()>reach+radius or (delta.length_squared()>1 and unit(delta).dot(aim)<0.25): continue
 		if e.get("story_boss",false) and not e.get("vulnerable",true): continue
-		e.hp -= damage
+		e.hp -= damage_amount(e,damage)
 		burst(e.pos,Color("#f3be63"),8,65)
 		events.append("hit")
 		if e.hp<=0: defeat(i,false)
+	return true
+
+func damage_amount(e: Dictionary, amount: float, heavy: bool = false) -> float:
+	var category = attack_category if attack_category>=0 else 0 if story_rope else 1
+	var scale = damage_mult*mastery_mults[category]
+	if advanced and e.get("variant","")=="shield" and not heavy:
+		scale *= 0.45
+	if advanced and e.get("variant","")=="wraith" and sin(e.phase*2)>0.65 and not heavy:
+		scale *= 0.3
+	return amount*scale
+
+func parry() -> bool:
+	if not advanced or parry_cooldown>0 or result!="": return false
+	parry_time = 0.24
+	parry_cooldown = 0.9
+	events.append("melee")
+	return true
+
+func special(kind: int) -> bool:
+	if not advanced or special_cooldown>0 or result!="": return false
+	special_cooldown = [1.6,2.5,1.9][kind]
+	var reach = [65.0,44.0,85.0][kind]
+	var damage = [6.5,5.5,4.5][kind]
+	for i in range(enemies.size()-1,-1,-1):
+		var e = enemies[i]
+		var d: Vector2 = e.pos-player
+		if d.length()>reach+RADII[e.kind]: continue
+		if kind!=1 and d.length()>1 and d.normalized().dot(aim)<(0.3 if kind==0 else -0.2): continue
+		if e.get("story_boss",false) and not e.get("vulnerable",true): continue
+		e.hp -= damage_amount(e,damage,true)
+		burst(e.pos,Color("#f3be63"),10,70)
+		if e.hp<=0 and not e.get("story_boss",false): defeat(i,false)
+	burst(player+aim*18,Color("#f3be63"),15,85)
+	events.append("melee")
 	return true

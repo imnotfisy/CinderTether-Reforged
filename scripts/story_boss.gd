@@ -112,7 +112,7 @@ func tick(dt: float) -> bool:
 	entity.lock = maxf(0,entity.lock-dt)
 	if sim.story_rope and entity.vulnerable and entity.lock<=0 and sim.stone_speed>58:
 		if sim.rope[sim.LINKS].distance_to(entity.pos)<21+sim.stone_radius():
-			entity.hp -= clampf(sim.stone_speed/65,1,3.6)*(1+sim.profile.stone_tier*0.32)*sim.STONE[sim.profile.stone_equipped].damage
+			entity.hp -= clampf(sim.stone_speed/65,1,3.6)*(1+sim.profile.stone_tier*0.32)*sim.STONE[sim.profile.stone_equipped].damage*sim.damage_mult*sim.mastery_mults[0]*(1.2 if sim.flail_mod==2 else 1.0)
 			entity.lock = 0.27
 			sim.burst(entity.pos,Color("#f3be63"),13,85)
 			sim.events.append("hit")

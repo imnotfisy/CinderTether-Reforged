@@ -2,6 +2,14 @@
 
 A Godot 4.8 2D action game built with GDScript and the Compatibility renderer.
 
+## Version 1.1 development preview
+
+Chapter Two now plays in first person with mouse look, visible gauntlets, a flail, iron blade, Cinder Pulse and Ember Scatter. The remaining chapters retain the overhead momentum combat. The campaign still grants the flail before the first boss and unlocks dash after Chapter Two.
+
+The title screen's Expeditions menu includes Boss Rush, Iron Runner, Daily Expedition, Speedrun, Arena Trials, Custom Arena, Foundry Dungeon, local co-op, Ashen Depths and New Game+. It also contains the skill tree, relic trader, character selection, flail presets, daily bounties, achievements and player statistics. Foundry Dungeon offers branching routes and Ashen Depths includes a hidden encounter. Arena layouts can be imported and exported as JSON.
+
+This is a development preview. The public 1.0 release manifest remains unchanged.
+
 ## Story campaign
 
 The new five-chapter campaign follows the Runner through the foundry with Vela, Iven, Ash and the workers. Explore the safe hub, speak to characters, complete field objectives, fight five bosses and choose the fate of the furnace.
@@ -20,6 +28,12 @@ Each chapter has a hidden archive and a checkpoint. Completed chapters can be re
 - Q switches between melee and flail after the gate scene.
 - F11 toggles fullscreen.
 
+In Chapter Two, move the mouse to look around. WASD moves relative to the camera, J or left click attacks, and Q or R cycles weapons. E interacts with nearby objectives.
+
+In the campaign and expeditions, K or right click parries. C, X and V perform charged swing, ground slam and return strike once available. Expedition skills can be unlocked with points earned from runs. Space dashes when unlocked. In local co-op, player two uses the arrow keys to move, / to attack and . to dash. Player one presses E near a downed partner to revive them. Both players share the screen.
+
+Relic and flail settings apply on the next run. In Foundry Dungeon and Ashen Depths, approach a trader and press E to open the relic menu. Look for a relay, a worker or a hidden seam and press E nearby.
+
 The title menu also offers Endless, Tutorial, the original equipment forge, the enemy lore book and settings. Endless retains the original momentum physics.
 
 ## Open the project
@@ -31,6 +45,8 @@ Install Godot 4.8 Standard, extract the source archive and import the folder con
 - `scripts/story_data.gd` contains the chapters, dialogue, journal and endings.
 - `scripts/campaign.gd` controls story progression, checkpoints, hub interactions and equipment.
 - `scripts/story_boss.gd` implements the five boss encounters.
+- `scripts/fps_controller.gd` and `scripts/fps_view.gd` implement Chapter Two's first-person controls and pixel renderer.
+- `scripts/expeditions.gd` and `scripts/expedition_view.gd` implement the additional modes, progression and menus.
 - `scripts/campaign_view.gd` draws story interfaces and world markers.
 - `scripts/simulation.gd` contains movement, rope physics, melee and enemies.
 - `scripts/view.gd`, `scripts/main.gd` and `scripts/sound.gd` handle rendering, input, settings, saves and audio.
@@ -48,6 +64,8 @@ godot --headless --path . --script res://tests/story_smoke.gd
 godot --headless --path . --script res://tests/physics_parity.gd
 godot --headless --path . --script res://tests/smoke.gd
 godot --headless --path . --script res://tests/music_rotation.gd
+godot --headless --path . --script res://tests/fps_smoke.gd
+godot --headless --path . --script res://tests/expeditions_smoke.gd
 ```
 
 Story smoke tests cover progression, unlocks, melee, boss guards, endings and hidden archives. Physics parity compares recorded C# reference trajectories with the Godot solver. The graphical benchmark is `res://tests/benchmark.gd`.

@@ -1,5 +1,42 @@
 extends "res://scripts/campaign.gd"
 
+func draw_fps_world():
+	fps.renderer.render(self,sim,fps.yaw,clock,fps.weapon,fps.kick)
+
+func draw_fps_hud():
+	box(Rect2(0,0,W,21),INK)
+	txt("ARMOR",Vector2(8,7),MUTED)
+	for i in range(sim.max_hp):
+		box(Rect2(46+i*9,6,7,9),LINE)
+		if i<sim.hp: box(Rect2(47+i*9,7,5,7),ACCENT)
+	txt("02 / IRON CAUSEWAY",Vector2(125,7),GOLD)
+	txt("HEADING %03d" % int(fposmod(rad_to_deg(fps.yaw),360)),Vector2(291,7),MUTED)
+	txt("ESC",Vector2(449,7),MUTED)
+	box(Rect2(0,248,W,22),INK)
+	box(Rect2(0,248,W,1),LINE)
+	txt(FPS.NAMES[fps.weapon],Vector2(8,257),GOLD)
+	txt("CHARGE %02d" % int(fps.charge) if fps.weapon>=2 else "J / CLICK ATTACK",Vector2(128,257),MUTED)
+	txt("Q / R SWITCH",Vector2(280,257),MUTED)
+	txt("E INTERACT",Vector2(400,257),GOLD)
+	var stage = story_stage()
+	var objective = str(stage.get("label","")).to_upper()
+	if not objective.is_empty():
+		box(Rect2(85,224,310,20),INK)
+		center(("E / " if not story_target().is_empty() else "OBJ / ")+objective,230,GOLD)
+	if stage.type in ["visit","unlock"]:
+		var delta: Vector2 = sim.project_point(stage.pos,8)-sim.player
+		var angle = wrapf(delta.angle()-fps.yaw,-PI,PI)
+		var marker_x = clampf(240+angle*160,12,468)
+		draw_colored_polygon(PackedVector2Array([Vector2(marker_x,31),Vector2(marker_x-5,24),Vector2(marker_x+5,24)]),GOLD)
+		if not story_target().is_empty():
+			txt("E / INTERACT",Vector2(205,204),GOLD)
+	if stage.type=="boss" and not story_boss.entity.is_empty():
+		var b = story_boss.entity
+		box(Rect2(95,23,290,13),INK)
+		box(Rect2(98,33,284*clampf(b.hp/b.max_hp,0,1),2),EMBER)
+		center(StoryData.BOSSES[story_chapter].to_upper(),25,GOLD)
+		txt("OPEN" if b.vulnerable else "GUARD",Vector2(392,26),GOLD)
+
 func story_camera_offset() -> Vector2:
 	return Vector2(sin(story_line_time*0.7)*10,cos(story_line_time*0.6)*4)
 
@@ -116,10 +153,10 @@ func story_hud():
 	box(Rect2(0,0,W,22),INK)
 	box(Rect2(0,21,W,1),LINE)
 	txt("ARMOR",Vector2(8,7),MUTED)
-	for i in range(6):
+	for i in range(sim.max_hp):
 		box(Rect2(46+i*9,6,7,9),LINE)
 		if i<sim.hp: box(Rect2(47+i*9,7,5,7),ACCENT)
-	txt("CH %d / %s" % [story_chapter+1,StoryData.NAMES[story_chapter]],Vector2(108,7))
+	txt("CH %d / %s" % [story_chapter+1,StoryData.NAMES[story_chapter]],Vector2(125,7))
 	box(Rect2(0,249,W,21),INK)
 	box(Rect2(0,249,W,1),LINE)
 	var weapon = "FLAIL" if sim.story_rope else StoryData.WEAPONS[sim.melee_weapon].to_upper()

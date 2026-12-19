@@ -2,6 +2,9 @@ extends "res://scripts/view.gd"
 
 const StoryData = preload("res://scripts/story_data.gd")
 const Boss = preload("res://scripts/story_boss.gd")
+const FPS = preload("res://scripts/fps_controller.gd")
+var fps = FPS.new()
+var ng_plus_active = false
 const HUB_POINTS = [Vector2(265,175),Vector2(440,150),Vector2(435,285),Vector2(360,130),Vector2(285,295),Vector2(225,250)]
 const HUB_LABELS = ["Vela","Iven","Ash","Expedition gate","Archive","Mara"]
 var sound
@@ -44,6 +47,7 @@ func story_has_dash() -> bool:
 
 func setup_story_sim():
 	sim.story_mode = true
+	sim.advanced = true
 	sim.story_difficulty = profile.story_difficulty
 	sim.story_rope = story_active and story_has_rope()
 	sim.story_dash = story_active and story_has_dash()
@@ -54,14 +58,19 @@ func setup_story_sim():
 func story_begin(chapter: int, step: int = 0, replay: bool = false):
 	story_active = true
 	story_chapter = clampi(chapter,0,4)
+	if story_chapter==1: fps.reset()
 	story_step = clampi(step,0,StoryData.CHAPTERS[story_chapter].stages.size()-1)
 	story_replay = replay
 	story_use_tether = true
 	selected_level = story_chapter
 	sim.start(story_chapter,false,false,profile)
 	setup_story_sim()
+	if has_method("apply_exp_loadout"): call("apply_exp_loadout")
 	run_active = true
 	story_enter_stage()
+
+func is_fps_play() -> bool:
+	return story_active and story_chapter==1 and mode=="play"
 
 func story_checkpoint():
 	if story_active and not story_replay:
@@ -91,10 +100,14 @@ func story_enter_stage():
 				var p = sim.project_point(center_pos+Vector2.RIGHT.rotated(i*TAU/stage.kinds.size())*75,15)
 				var kind = stage.kinds[i]
 				var hp = sim.health(kind,story_chapter+1)*[0.8,1.0,1.22][sim.story_difficulty]
+				if ng_plus_active: hp *= 1.5
 				sim.spawn_enemy(kind,p,hp)
 			sim.tell(stage.label,2)
 		"boss":
 			story_boss.start(sim,story_chapter)
+			if ng_plus_active:
+				story_boss.entity.hp *= 1.4
+				story_boss.entity.max_hp = story_boss.entity.hp
 			sim.tell(StoryData.BOSSES[story_chapter],2)
 		"choice":
 			mode = "story_choice"
@@ -109,6 +122,12 @@ func story_advance():
 		story_enter_stage()
 
 func story_complete():
+	if ng_plus_active:
+		if story_chapter<4:
+			story_begin(story_chapter+1,0,true)
+			return
+		ng_plus_active = false
+		if has_method("record_ng_complete"): call("record_ng_complete")
 	if not story_replay:
 		var bit = 1<<story_chapter
 		if not (profile.story_done & bit):
@@ -316,6 +335,7 @@ func story_action(id: String):
 		"story_retry": story_begin(story_chapter,story_step,story_replay)
 		"story_exit":
 			story_checkpoint()
+			ng_plus_active = false
 			story_hub()
 		"story_finish_hub": story_hub()
 	queue_redraw()

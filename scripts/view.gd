@@ -128,7 +128,11 @@ func _draw():
 	if mode=="splash":
 		splash_view()
 		return
-	world_view()
+	if has_method("is_fps_play") and call("is_fps_play"):
+		call("draw_fps_world")
+	else:
+		world_view()
+		if has_method("is_exp_play") and call("is_exp_play"): call("draw_exp_world")
 	if profile.get("lighting",true):
 		# Thin shaded borders keep the pixel art readable without a screen texture.
 		for i in range(5):
@@ -139,8 +143,13 @@ func _draw():
 			box(Rect2(i*3,10,3,H-20),c)
 			box(Rect2(W-i*3-3,10,3,H-20),c)
 	if mode=="play":
-		if sim.story_mode and has_method("draw_story"): call("draw_story")
+		if has_method("is_fps_play") and call("is_fps_play"): call("draw_fps_hud")
+		elif has_method("is_exp_play") and call("is_exp_play"): call("draw_exp_hud")
+		elif sim.story_mode and has_method("draw_story"): call("draw_story")
 		else: hud()
+	elif mode.begins_with("exp_") and has_method("draw_exp_menu"):
+		box(Rect2(0,0,W,H),Color(0.04,0.025,0.04,0.57))
+		call("draw_exp_menu")
 	elif mode.begins_with("story_") or mode=="hub_play":
 		if mode!="hub_play": box(Rect2(0,0,W,H),Color(0.04,0.025,0.04,0.57))
 		call("draw_story")
@@ -283,10 +292,11 @@ func title_view():
 		[218,"SETTINGS","settings","O"],[237,"QUIT","quit",""]]:
 		button(Rect2(24,row[0],184,18),row[1],row[2],row[3])
 	button(Rect2(274,196,194,26),"     LORE BOOK","lore","L")
+	button(Rect2(274,164,194,26),"EXPEDITIONS / EXTRAS","exp_menu")
 	book_icon(Vector2(281,204))
 	panel(Rect2(274,228,194,34))
 	txt("ENDLESS BEST / W%02d" % profile.endless_best,Vector2(284,235))
-	txt("VERSION 1.0.0",Vector2(284,249),MUTED)
+	txt("VERSION 1.1 DEV",Vector2(284,249),MUTED)
 
 func hud():
 	box(Rect2(0,0,W,22),INK)
@@ -463,7 +473,9 @@ func pause_view():
 	panel(Rect2(137,47,206,188))
 	center("PAUSED",69,GOLD,2)
 	for row in [[119,"RESUME","resume"],[147,"RESTART","restart"],[175,"SETTINGS","settings"],[203,"MAIN MENU","title"]]:
-		if sim.story_mode and row[2]=="title":
+		if has_method("is_exp_session") and call("is_exp_session") and row[2]=="title":
+			button(Rect2(153,row[0],174,22),"END EXPEDITION","exp_exit")
+		elif sim.story_mode and row[2]=="title":
 			button(Rect2(153,row[0],174,22),"RETURN TO HUB","story_exit")
 		else:
 			button(Rect2(153,row[0],174,22),row[1],row[2])
