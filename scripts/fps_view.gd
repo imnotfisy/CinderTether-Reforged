@@ -4,17 +4,11 @@ const WALL = preload("res://assets/fps/wall.png")
 const HANDS = [preload("res://assets/fps/hand_flail.png"), preload("res://assets/fps/hand_blade.png"),
 	preload("res://assets/fps/hand_caster.png"), preload("res://assets/fps/hand_scatter.png")]
 const LEFT_HAND = preload("res://assets/fps/hand_left.png")
-const MAUL = preload("res://assets/fps/hand_maul.png")
-const BATONS = preload("res://assets/fps/hand_batons.png")
 const ENEMIES = [
 	preload("res://assets/fps/enemy_0.png"),preload("res://assets/fps/enemy_1.png"),
 	preload("res://assets/fps/enemy_2.png"),preload("res://assets/fps/enemy_3.png"),
 	preload("res://assets/fps/enemy_4.png"),preload("res://assets/fps/enemy_5.png"),
 	preload("res://assets/fps/enemy_6.png"),preload("res://assets/fps/enemy_7.png")]
-const BOSSES = [
-	preload("res://assets/story/boss_0.png"),preload("res://assets/story/boss_1.png"),
-	preload("res://assets/story/boss_2.png"),preload("res://assets/story/boss_3.png"),
-	preload("res://assets/story/boss_4.png")]
 const PLANE = 0.72
 const COLUMNS = 160
 const VIEW_W = 480.0
@@ -98,10 +92,13 @@ func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float, pit
 		var delta: Vector2 = e.pos-sim.player
 		var z = delta.dot(forward)
 		if z<2: continue
-		var boss = e.get("story_boss",false)
-		var tex: Texture2D = BOSSES[sim.level] if boss else ENEMIES[e.kind]
-		var size = 43.0 if boss else [16.0,17.0,23.0,33.0,17.0,15.0,23.0,20.0][e.kind]
-		sprites.append({"z":z,"x":240+delta.dot(right)*FOCAL/z,"size":size,"tex":tex})
+		var tex: Texture2D = ENEMIES[e.kind] if e.kind<8 else canvas.foe_texture(e)
+		var size = sim.RADII[e.kind]*1.85*(1.0-clampf(e.birth,0,0.35))
+		sprites.append({"z":z,"x":240+delta.dot(right)*FOCAL/z,"size":size,"tex":tex,"tone":canvas.foe_tint(e)})
+	for item in sim.pickups:
+		var delta = item.pos-sim.player
+		var z = delta.dot(forward)
+		if z>2: sprites.append({"z":z,"x":240+delta.dot(right)*FOCAL/z,"size":8,"tex":canvas.art.pickup,"tone":Color.WHITE})
 	sprites.sort_custom(func(a,b): return a.z>b.z)
 	for s in sprites:
 		var h = minf(900,s.size*FOCAL/s.z)
@@ -116,26 +113,25 @@ func render(canvas, sim, yaw: float, clock: float, weapon: int, kick: float, pit
 			var sw = minf(3/w*s.tex.get_width(),s.tex.get_width()-sx)
 			if sw>0:
 				canvas.draw_texture_rect_region(s.tex,Rect2(col*3,top,3.1,h),
-					Rect2(sx,0,sw,s.tex.get_height()))
+					Rect2(sx,0,sw,s.tex.get_height()),s.tone)
 	draw_threats(canvas,sim,forward,right,horizon)
 	# The chain is drawn behind the gauntlet and follows the swing animation.
 	var hand_pos = Vector2(173,75+bob)
 	var hand_scale = 1.9
 	if weapon==0:
 		var palm = hand_pos+Vector2(99,59)*hand_scale
-		var tip = Vector2(285+sin(clock*3+kick*7)*62,148+cos(clock*3+kick*7)*28)
-		if kick>0: tip = Vector2(105+kick*700,105+kick*300)
+		var relative = (sim.rope[sim.LINKS]-sim.player).rotated(-yaw)
+		var tip = Vector2(280+relative.y*1.2,156-relative.x*0.55+bob)
+		if kick>0: tip += Vector2(-sin(kick*PI)*60,-sin(kick*PI)*40)
 		var last = palm
 		for i in range(1,13):
 			var t = i/12.0
 			var p = palm.lerp(tip,t)+Vector2(0,sin(t*PI)*18)
 			canvas.draw_line(last,p,Color("#17151d"),5)
-			canvas.draw_line(last,p,Color("#bd8952"),2)
+			canvas.draw_line(last,p,canvas.CORD[sim.profile.rope_equipped],2)
 			last = p
-		canvas.sprite("stone_0",tip,1.8)
+		canvas.sprite("stone_%d" % sim.profile.stone_equipped,tip,1.8)
 	var hand_tex: Texture2D = HANDS[weapon]
-	if weapon==1 and sim.melee_weapon==1: hand_tex = MAUL
-	if weapon==1 and sim.melee_weapon==2: hand_tex = BATONS
 	var recoil = Vector2(0,-kick*35)
 	canvas.draw_texture_rect(LEFT_HAND,Rect2(Vector2(-32,116+bob+kick*7),Vector2(90,100)*1.6),false)
 	canvas.draw_texture_rect(hand_tex,Rect2(hand_pos+recoil,Vector2(160,112)*hand_scale),false)
@@ -164,5 +160,7 @@ func draw_threats(canvas,sim,forward: Vector2,right: Vector2,horizon: float):
 			var p: Vector2 = ring.pos+Vector2.RIGHT.rotated(i*TAU/28)*ring.radius
 			project_threat(canvas,sim,p,forward,right,horizon,19,1.4)
 	for e in sim.enemies:
-		if e.get("pattern_windup",false):
+		if e.wind>0:
 			project_threat(canvas,sim,e.pos,forward,right,horizon,-18,3)
+			if e.kind in [9,11]:
+				project_threat(canvas,sim,e.target,forward,right,horizon,16,4)

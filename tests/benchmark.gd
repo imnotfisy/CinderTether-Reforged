@@ -4,13 +4,14 @@ func _initialize():
 	call_deferred("run")
 
 func run():
+	OS.set_environment("CINDER_TEST","1")
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	game.finish_splash()
 	game.begin_run(0)
 	game.sim.between = 1000
 	for i in range(26):
-		game.sim.spawn_enemy(i%8,Vector2(360,210)+Vector2.RIGHT.rotated(i*TAU/26)*100,10)
+		game.sim.spawn_enemy(i%12,Vector2(360,210)+Vector2.RIGHT.rotated(i*TAU/26)*100,10)
 	game.sim.invulnerable = 1000
 	Engine.max_fps = 0
 	if DisplayServer.get_name()!="headless":

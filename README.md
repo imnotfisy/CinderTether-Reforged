@@ -1,80 +1,47 @@
 # CinderTether: Reforged
 
-A Godot 4.8 2D action game built with GDScript and the Compatibility renderer.
+## Endless preview
 
-## Version 1.2 development preview
+Survive the foundry with a stone on a tether. Press Enter to begin. The only run mode is Endless. The five arena layouts rotate after each Furnace Warden, and you keep your build until you fall.
 
-Enable **Settings → Graphics → First Person** to use first-person movement throughout the hub, campaign, arenas, tutorial and expeditions. Mouse movement looks around, WASD moves relative to the camera, J or click attacks, Q/R cycles available weapons and E interacts. Chapter Two retains its original first-person presentation when the option is off.
+### Playing
 
-Campaign objectives now include phase dials, linked circuits and signal-order puzzles. Enemies telegraph varied attacks including volleys, lunges, targeted pulses and radial bursts. First-person combat supports the forge weapon you equipped, the momentum flail and the two ranged weapons as the campaign unlocks them.
+Extract the Windows ZIP and run CinderTether-Reforged.exe. No Godot installation is needed to play. To work on the game, import project.godot in Godot 4.8 Standard.
 
-The separate CinderTether: Reloaded project is distributed independently.
+- Circle with WASD to swing. The gold meter shows when the stone can deal damage. Moving the rope fast also cuts enemies along the line.
+- Hold Shift to reel the weight closer. Release to extend it. Click to flick towards the pointer or press J to flick in the direction you face. The narrow teal line shows flick recovery.
+- Clear the first wave to unlock Space permanently. Dash through enemies to kill them. A Warden takes 14 damage per dash. Only non-dash kills reload your dash.
+- K or right click parries. Catch bolts to return them, or block a ring as it crosses you. A fast stone can break incoming bolts.
+- In Settings / Graphics you can switch to first person. Mouse looks, Q cycles the flail and two ranged weapons. Click or J attacks. The compass shows nearby enemy bearings.
+- Esc pauses, shows your run perks and opens settings. F11 toggles fullscreen.
+- In the main menu use F for the Forge, E for Equipment, H for the guide and L for the lore book. Use the arrow keys in the book.
 
-Chapter Two now plays in first person with mouse look, visible gauntlets, a flail, iron blade, Cinder Pulse and Ember Scatter. The remaining chapters retain the overhead momentum combat. The campaign still grants the flail before the first boss and unlocks dash after Chapter Two.
+### Progression
 
-The title screen's Expeditions menu includes Boss Rush, Iron Runner, Daily Expedition, Speedrun, Arena Trials, Custom Arena, Foundry Dungeon, local co-op, Ashen Depths and New Game+. It also contains the skill tree, relic trader, character selection, flail presets, daily bounties, achievements and player statistics. Foundry Dungeon offers branching routes and Ashen Depths includes a hidden encounter. Arena layouts can be imported and exported as JSON.
+Every third clear offers three different perks. Click a card or press 1, 2 or 3. Each choice restores at least one armor. Every sixth wave has a Warden whose attacks intensify at half health. Ember-trail elites move faster. Teal-armored elites have extra health. Both pay double base rewards.
 
-This is a development preview. The public 1.0 release manifest remains unchanged.
+Spend cinders between runs on six stones, six ropes and six five-tier upgrades. Sunburst hits groups, Rime slows targets, Briar cuts harder and Aegis extends the parry window. Cinders are banked on wave clears, defeat, restart and normal exit. Active runs do not resume after quitting.
 
-## Story campaign
+Progress and settings go to the Godot user file `user://endless.json`. With no Endless save, compatible values are imported from the previous `user://save.json` or the older Windows save. Old campaign saves remain untouched.
 
-The new five-chapter campaign follows the Runner through the foundry with Vela, Iven, Ash and the workers. Explore the safe hub, speak to characters, complete field objectives, fight five bosses and choose the fate of the furnace.
+### Development
 
-The campaign begins with melee weapons. The forge offers an iron blade, forge maul and twin batons, with shared upgrades. The flail is granted in the gate scene before the first boss. Dash unlocks after the second chapter. Regular kills recharge dash. Dash kills do not.
+The solver runs at 120 Hz. The simulation handles combat, the perk draft and arenas. Enemy decisions and staggered navigation queries live in scripts/combat_patterns.gd. The hand-authored sprite rows in scripts/sprites.gd generate the new animation frames in memory. The music player shuffles Foundry Heart, The Clockwork Tomb and Pneumatic Labyrinth.
 
-Each chapter has a hidden archive and a checkpoint. Completed chapters can be replayed from the hub. The journal records discoveries and endings. Three difficulty settings affect enemy speed, health and damage recovery. Combat and boss ambience blend with the supplied Foundry music.
+These public examples informed the design. The implementation uses original GDScript and retains the existing Reforged assets.
 
-## Controls
+- [Godot platformer player](https://github.com/godotengine/godot-demo-projects/blob/master/2d/platformer/player/player.gd) and [enemy](https://github.com/godotengine/godot-demo-projects/blob/master/2d/platformer/enemy/enemy.gd) for selecting poses from movement and combat states.
+- [libGDX Animation](https://github.com/libgdx/libgdx/blob/master/gdx/src/com/badlogic/gdx/graphics/g2d/Animation.java) for timed frame loops.
+- [GDQuest steering framework](https://github.com/GDQuest/godot-steering-ai-framework) and gdx-ai [Pursue](https://github.com/libgdx/gdx-ai/blob/master/gdx-ai/src/com/badlogic/gdx/ai/steer/behaviors/Pursue.java) and [Separation](https://github.com/libgdx/gdx-ai/blob/master/gdx-ai/src/com/badlogic/gdx/ai/steer/behaviors/Separation.java) for combining movement, limited prediction and crowd spacing.
 
-- WASD moves and aims in the last movement direction.
-- J or left mouse button attacks with melee.
-- E interacts with nearby objectives, characters and hidden seams.
-- Tab opens the hub menu. Enter advances dialogue. Escape skips dialogue or pauses.
-- Space dashes once unlocked and charged.
-- Q switches between melee and flail after the gate scene.
-- F11 toggles fullscreen.
-
-In first person, move the mouse to look around. WASD moves relative to the camera, J or left click attacks, and Q or R cycles weapons. E interacts with nearby objectives. Click puzzle controls or press their number keys.
-
-In the campaign and expeditions, K or right click parries. C, X and V perform charged swing, ground slam and return strike once available. Expedition skills can be unlocked with points earned from runs. Space dashes when unlocked. In local co-op, player two uses the arrow keys to move, / to attack and . to dash. Player one presses E near a downed partner to revive them. Both players share the screen.
-
-Relic and flail settings apply on the next run. In Foundry Dungeon and Ashen Depths, approach a trader and press E to open the relic menu. Look for a relay, a worker or a hidden seam and press E nearby.
-
-The title menu also offers Endless, Tutorial, the original equipment forge, the enemy lore book and settings. Endless retains the original momentum physics.
-
-## Open the project
-
-Install Godot 4.8 Standard, extract the source archive and import the folder containing `project.godot`. Press F5 to run.
-
-## Source layout
-
-- `scripts/story_data.gd` contains the chapters, dialogue, journal and endings.
-- `scripts/campaign.gd` controls story progression, checkpoints, hub interactions and equipment.
-- `scripts/story_boss.gd` implements the five boss encounters.
-- `scripts/fps_controller.gd` and `scripts/fps_view.gd` implement first-person controls and the pixel renderer.
-- `scripts/signal_puzzle.gd` and `scripts/combat_patterns.gd` implement interactive puzzles and enemy attack patterns.
-- `scripts/expeditions.gd` and `scripts/expedition_view.gd` implement the additional modes, progression and menus.
-- `scripts/campaign_view.gd` draws story interfaces and world markers.
-- `scripts/simulation.gd` contains movement, rope physics, melee and enemies.
-- `scripts/view.gd`, `scripts/main.gd` and `scripts/sound.gd` handle rendering, input, settings, saves and audio.
-- `assets/story` contains detailed pixel portraits and boss sprites. `tools/make_portraits.py` regenerates portraits with Pillow. `tools/make_story_art.gd` regenerates bosses.
-- `assets/music` contains the menu theme, Foundry Heart, The Clockwork Tomb and Pneumatic Labyrinth. Story and Endless shuffle the three gameplay tracks without immediate repeats and crossfade between tracks. The menu theme loops. Foundry Access is retained as an unused source asset.
-
-Saves are stored in Godot's user data directory. On first launch the game can import the old Windows build's progress from `%LOCALAPPDATA%/CinderTether/save.json`. The original file is left untouched. Story progress starts separately.
-
-## Tests and export
-
-Set `CINDER_TEST=1` to prevent tests from writing user saves. Run each test with Godot 4.8.
+Run the following from the project folder after importing in Godot.
 
 ```powershell
-godot --headless --path . --script res://tests/story_smoke.gd
 godot --headless --path . --script res://tests/physics_parity.gd
 godot --headless --path . --script res://tests/smoke.gd
+godot --headless --path . --script res://tests/soak.gd
 godot --headless --path . --script res://tests/music_rotation.gd
-godot --headless --path . --script res://tests/fps_smoke.gd
-godot --headless --path . --script res://tests/expeditions_smoke.gd
+godot --path . --script res://tests/benchmark.gd
 ```
 
-Story smoke tests cover progression, unlocks, melee, boss guards, endings and hidden archives. Physics parity compares recorded C# reference trajectories with the Godot solver. The graphical benchmark is `res://tests/benchmark.gd`.
-
-Install matching Godot 4.8 export templates to use the Windows export preset. Include the engine and third-party license notices with distributed builds.
+The progression test forces wave clears. The soak test runs simulated movement with three loadouts. The physics test compares two recorded player and stone trajectories. Use the Windows export preset with matching Godot templates. Distribute both engine license files with the build.

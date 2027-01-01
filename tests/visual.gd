@@ -12,12 +12,17 @@ func run():
 	if dir.is_empty():
 		quit(1)
 		return
+	OS.set_environment("CINDER_TEST","1")
 	var game = load("res://main.tscn").instantiate()
 	root.add_child(game)
 	await capture(dir.path_join("splash.png"))
 	game.finish_splash()
 	game.intro = 2
 	await capture(dir.path_join("title.png"))
+	game.action("forge")
+	await capture(dir.path_join("forge.png"))
+	game.action("guide")
+	await capture(dir.path_join("guide.png"))
 	game.action("loadout")
 	await capture(dir.path_join("loadout.png"))
 	game.action("title")
@@ -30,9 +35,43 @@ func run():
 	game.action("lore")
 	game.lore_open = 1
 	await capture(dir.path_join("lore.png"))
+	game.profile.discovered = 4095
+	game.lore_index = 11
+	await capture(dir.path_join("veil.png"))
+	game.set_physics_process(false)
 	game.begin_run(0)
 	game.sim.spawn_wave()
 	await capture(dir.path_join("play.png"))
+	game.sim.rng.seed = 561
+	game.profile.dash_unlocked = true
+	game.profile.stone_equipped = 4
+	game.profile.rope_equipped = 2
+	game.begin_run()
+	game.sim.wave = 7
+	game.sim.spawn_wave()
+	for j in range(445):
+		game.sim.tick(1.0/120,Vector2.RIGHT.rotated(j/38.0),false)
+	await capture(dir.path_join("action.png"))
+	game.begin_run()
+	game.sim.enemies.clear()
+	game.sim.wave = 9
+	game.sim.message_time = 0
+	game.sim.dash_ready = true
+	game.profile.dash_unlocked = true
+	for i in range(12):
+		game.sim.spawn_enemy(i,game.sim.player+Vector2(cos(i*TAU/12)*132,sin(i*TAU/12)*78),6)
+		var e = game.sim.enemies.back()
+		e.birth = 0
+		e.wind = 0.4 if i in [8,10] else 0.0
+		e.dir = (game.sim.player-e.pos).normalized()
+	await capture(dir.path_join("mob.png"))
+	game.profile.first_person = true
+	await capture(dir.path_join("fps.png"))
+	game.mode = "draft"
+	game.offers = [2,3,6]
+	await capture(dir.path_join("draft.png"))
+	game.mode = "result"
+	await capture(dir.path_join("result.png"))
 	game.sound.stop_all()
 	game.set_process(false)
 	await create_timer(0.2).timeout
