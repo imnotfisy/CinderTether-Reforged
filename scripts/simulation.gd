@@ -36,8 +36,13 @@ var pickups = []
 var events = []
 var level = 0
 var wave = 0
-var hp = 6
-var max_hp = 6
+const BASE_HP = 500
+const ARMOR = 50
+const CONTACT = 3
+const SPECIAL = [0,5,0,7,5,0,6,0,6,7,5,6]
+var hp = BASE_HP
+var max_hp = BASE_HP
+var changes = []
 var score = 0
 var combo = 0
 var earned = 0
@@ -135,8 +140,9 @@ func start(which: int, settings: Dictionary, sandbox := false):
 	for i in range(LINKS+1):
 		rope[i] = player - Vector2(i * link_length(),0)
 		old[i] = rope[i]
-	hp = 6
-	max_hp = 6
+	hp = BASE_HP
+	max_hp = BASE_HP
+	changes.clear()
 	invulnerable = 1.6
 	dash_time = 0
 	trail_timer = 0
@@ -291,7 +297,7 @@ func spawn_wave():
 		enemies.back().elite = elite
 		burst(p,Color("#f16b38"),8,40)
 	tell("FURNACE WARDEN" if boss else "WAVE %02d" % wave,1.2)
-	events.append("start")
+	events.append("boss" if boss else "wave")
 
 func next_floor():
 	level = (level+1)%layouts.size()
@@ -305,17 +311,19 @@ func next_floor():
 		rope[i] = player-Vector2(i*link_length(),0)
 		old[i] = rope[i]
 	trail.clear()
-	pickups.clear()
+	changes.clear()
+	# A drop on the last kill remains available after the draft.
+	for item in pickups: item.pos = project_point(item.pos,9)
 	invulnerable = 2.0
 
 func choose_perk(i):
 	if not draft_due: return
 	perks[i] += 1
 	if i==1: bonus_reach = 1+0.08*minf(4,perks[i])
-	if i==2: max_hp += 1
-	hp = mini(max_hp,hp+(3 if i==2 else 1))
+	if i==2: max_hp += 50
+	hp = mini(max_hp,hp+(75 if i==2 else 10))
 	draft_due = false
-	if wave%6==0:
+	if wave%3==0:
 		reel = 0
 		dash_time = 0
 		ghosts.clear()
@@ -324,8 +332,8 @@ func choose_perk(i):
 		next_floor()
 	between = 1.45
 
-func pulse(p, radius := 125):
-	rings.append({"pos":p,"radius":0.0,"limit":radius,"hit":false})
+func pulse(p, damage: int, radius := 125):
+	rings.append({"pos":p,"radius":0.0,"damage":damage,"limit":radius,"hit":false})
 
 func simulate_rope(dt: float):
 	rope[0] = player
@@ -369,7 +377,7 @@ func defeat(index: int, via_dash: bool):
 	discover(e.kind)
 	kills += 1
 	if via_dash: dash_kills += 1
-	elif profile.dash_unlocked: dash_ready = true
+	elif practice or profile.dash_unlocked: dash_ready = true
 	combo += 1
 	best_combo = maxi(combo,best_combo)
 	combo_time = 2.2+0.4*perks[6]
@@ -379,21 +387,29 @@ func defeat(index: int, via_dash: bool):
 	earned += points/10+perks[6]*2
 	burst(e.pos,Color("#f3be63") if via_dash else Color("#f16b38"),22,95)
 	flashes.append({"pos":e.pos,"ttl":0.22,"size":RADII[e.kind]*1.8,"color":Color("#ffac54")})
-	events.append("hit")
+	events.append("break")
 	if e.kind==3: boss_alive = false
-	if pickups.size()<12 and (e.kind==3 or rng.randf()<0.085): pickups.append({"pos":e.pos})
+	if not practice and pickups.size()<4 and (e.kind==3 or rng.randf()<0.018): pickups.append({"pos":e.pos})
 	enemies.remove_at(index)
 	if e.kind==7:
 		for j in [-1,1]: spawn_enemy(5,project_point(e.pos+Vector2(j*12,0),9),2)
 
-func hurt():
-	if invulnerable > 0: return
-	hp -= 1
-	invulnerable = 1.05
-	camera_shake = 0.24
+func change_hp(amount: int):
+	var before = hp
+	hp = clampi(hp+amount,0,max_hp)
+	if hp!=before:
+		changes.append({"pos":player,"amount":hp-before,"ttl":0.78})
+
+func hurt(amount := CONTACT):
+	if invulnerable>0 or practice or hp<=0: return
+	change_hp(-amount)
+	invulnerable = 0.38
+	camera_shake = 0.18
 	burst(player,Color("#f16b38"),12,70)
-	events.append("hurt")
-	if hp <= 0: result = "dead"
+	if hp<=0:
+		result = "dead"
+		events.append("dead")
+	else: events.append("hurt")
 
 func spark(p,size,color):
 	flashes.append({"pos":p,"size":size,"color":color,"ttl":0.22})
@@ -432,19 +448,19 @@ func update_enemies(dt: float):
 		e.timer -= dt
 		e.chill -= dt
 		e.snare -= dt
-		var desired = tactics.decide(self,e,dt,radius)
+		var desired = Vector2.ZERO if practice else tactics.decide(self,e,dt,radius)
 		if e.chill>0: desired *= 0.53
 		e.phase += dt*(2.0+e.vel.length()*0.11)
 		e.vel = e.vel.lerp(desired,minf(1,dt*(18 if e.rush>0 or e.wind>0 else 6)))
 		e.pos = project_point(e.pos+e.vel*dt,radius)
-		if snare>0 and stone_speed>58 and e.snare<=0 and e.pos.distance_to(player)<link_length()*LINKS+radius:
+		if not e.get("dash_only",false) and snare>0 and stone_speed>58 and e.snare<=0 and e.pos.distance_to(player)<link_length()*LINKS+radius:
 			for j in range(1,LINKS):
 				if rope[j].distance_squared_to(e.pos)<pow(radius+1,2):
 					e.snare = 0.6
 					e.hp -= 0.42*snare
 					burst(rope[j],Color("#73e4ca"),4,40)
 					break
-		if e.lock<=0 and tip.distance_to(e.pos)<radius+stone_radius() and stone_speed>58:
+		if not e.get("dash_only",false) and e.lock<=0 and tip.distance_to(e.pos)<radius+stone_radius() and stone_speed>58:
 			var impact = clampf(stone_speed/65,1,3.6)*(1+profile.stone_tier*0.32)*STONE[profile.stone_equipped].damage
 			impact *= 1+0.22*perks[0]
 			if stone_speed>=215: impact *= 1+profile.get("fracture",0)*0.16
@@ -463,9 +479,10 @@ func update_enemies(dt: float):
 		if e.hp<=0:
 			defeat(i,false)
 			continue
-		if dash_time<=0 and player.distance_to(e.pos)<radius+5: hurt()
+		if dash_time<=0 and player.distance_to(e.pos)<radius+5:
+			hurt(SPECIAL[e.kind] if e.rush>0 else CONTACT)
 
-func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vector2.ZERO, reeling := false):
+func tick(dt: float, input: Vector2, dash_pressed: bool, reeling := false):
 	if result != "" or draft_due: return
 	flick_cd = maxf(0,flick_cd-dt)
 	parry_time = maxf(0,parry_time-dt)
@@ -476,8 +493,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vec
 	message_time -= dt
 	if combo_time<=0: combo = 0
 	if input.length_squared()>1: input = input.normalized()
-	if view_aim.length_squared()>0: aim = view_aim.normalized()
-	elif input.length_squared()>0: aim = input.normalized()
+	if input.length_squared()>0: aim = input.normalized()
 	dash_time = maxf(0,dash_time-dt)
 	if dash_pressed and dash_ready and (practice or profile.dash_unlocked):
 		dash_dir = unit(input) if input.length_squared()>0 else aim
@@ -509,7 +525,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vec
 		trail_time = 0.016
 		trail.append(rope[LINKS])
 		if trail.size()>10: trail.pop_front()
-	for group in [ghosts,flashes]:
+	for group in [ghosts,flashes,changes]:
 		for i in range(group.size()-1,-1,-1):
 			group[i].ttl -= dt
 			if group[i].ttl<=0: group.remove_at(i)
@@ -548,9 +564,9 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vec
 					b.vel *= -1.5
 					b.friendly = true
 					parries += 1
-					events.append("hit")
+					events.append("parry")
 				else:
-					if dash_time<=0: hurt()
+					if dash_time<=0: hurt(b.get("damage",5))
 					b.life = 0
 		if b.get("friendly",false):
 			for j in range(enemies.size()-1,-1,-1):
@@ -568,7 +584,8 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vec
 			r.hit = true
 			if parry_time>0:
 				parries += 1
-			elif dash_time<=0: hurt()
+				events.append("parry")
+			elif dash_time<=0: hurt(r.damage)
 		if r.radius>r.limit: rings.remove_at(i)
 	for i in range(pickups.size()-1,-1,-1):
 		var distance = player.distance_to(pickups[i].pos)
@@ -576,7 +593,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, view_aim: Vector2 = Vec
 		if distance<40+profile.get("magnet",0)*32+perks[7]*24:
 			pickups[i].pos = pickups[i].pos.move_toward(player,180*dt)
 		if distance<15:
-			hp = mini(max_hp,hp+2)
+			change_hp(ARMOR)
 			pickups.remove_at(i)
 			events.append("heal")
 	for i in range(particles.size()-1,-1,-1):
@@ -590,5 +607,5 @@ func parry() -> bool:
 	if parry_cooldown>0 or result!="": return false
 	parry_time = 0.24+(0.14 if profile.rope_equipped==5 else 0)
 	parry_cooldown = maxf(0.4,0.95-0.08*profile.get("guard",0))
-	events.append("melee")
+	events.append("guard")
 	return true

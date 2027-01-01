@@ -3,6 +3,7 @@ extends "res://scripts/view.gd"
 const Sound = preload("res://scripts/sound.gd")
 const SAVE_PATH = "user://endless.json"
 var dash_pending = false
+var preview_index = 0
 var sound
 var initialized = false
 var closing = false
@@ -12,7 +13,7 @@ func defaults() -> Dictionary:
 		"dash_unlocked":false,"stone_tier":0,"rope_tier":0,
 		"stone_owned":1,"rope_owned":1,"stone_equipped":0,"rope_equipped":0,
 		"endless_best":0,"discovered":0,"display_mode":0,"resolution":1,"fps_index":1,
-		"vsync":false,"first_person":false,"effects":2,"lighting":true,"shake":true,"show_fps":false,
+		"vsync":false,"arena":0,"effects":2,"lighting":true,"shake":true,"show_fps":false,
 		"music_volume":0.48,"effects_volume":0.65,
 		"barbs":0,"guard":0,"magnet":0,"fracture":0}
 
@@ -52,7 +53,11 @@ func verify_build():
 		sim.spawn_enemy(i,Vector2(440,210),1)
 		ok = ok and foe_texture(sim.enemies.back())!=null
 	for i in range(30): sim.tick(1.0/120,Vector2.RIGHT,false)
-	ok = ok and sound.tracks.size()==4 and sim.player.x>360
+	ok = ok and sound.tracks.size()==4 and sim.player.x>360 and sim.max_hp==500
+	for cue in sound.effects.values(): ok = ok and cue is AudioStreamWAV and cue.get_length()>0
+	for i in range(LEVELS.size()): ok = ok and art["arena_%d" % i]!=null
+	action("train")
+	ok = ok and lesson!=null and sim.practice and sound.effects.size()==18
 	print("CinderTether build verification: ", "PASS" if ok else "FAIL")
 	sound.stop_all()
 	set_process(false)
@@ -91,6 +96,7 @@ func import_profile(data):
 			else: profile[k] = data[k]
 	for k in TIERS:
 		profile[k] = clampi(profile[k],0,PRICES.size())
+	profile.arena = clampi(profile.arena,0,LEVELS.size()-1)
 	profile.resolution = clampi(profile.resolution,0,3)
 	profile.display_mode = clampi(profile.display_mode,0,2)
 	profile.fps_index = clampi(profile.fps_index,0,4)
@@ -123,9 +129,10 @@ func apply_settings():
 		var screen = DisplayServer.window_get_current_screen()
 		DisplayServer.window_set_position(DisplayServer.screen_get_position(screen)+(DisplayServer.screen_get_size(screen)-RESOLUTIONS[profile.resolution])/2)
 
-func begin_run(level := 0):
-	fps.reset()
-	sim.start(level,profile)
+func begin_run(level := -1, training := false):
+	lesson = Training.new() if training else null
+	sim.start(profile.arena if level<0 else level,profile.duplicate(true) if training else profile,training)
+	if training: sim.message_time = 0
 	run_active = true
 	dash_pending = false
 	mode = "play"
@@ -133,15 +140,12 @@ func begin_run(level := 0):
 	offers.clear()
 
 func bank():
-	if not run_active: return
+	if not run_active or sim.practice: return
 	profile.cinders += sim.earned-sim.paid
 	sim.paid = sim.earned
 	profile.best = maxi(profile.best,sim.score)
 	profile.endless_best = maxi(profile.endless_best,sim.wave)
 	save_profile()
-
-func is_fps_play():
-	return mode=="play" and profile.first_person
 
 func movement_input() -> Vector2:
 	var input = Vector2.ZERO
@@ -153,13 +157,12 @@ func movement_input() -> Vector2:
 
 func _physics_process(dt):
 	if not initialized or mode!="play": return
-	var input = movement_input()
-	var reel = Input.is_key_pressed(KEY_SHIFT)
-	if is_fps_play():
-		fps.tick(dt,sim)
-		if Input.is_physical_key_pressed(KEY_J) or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): fps.fire(sim)
-		sim.tick(dt,fps.move_input(input),dash_pending,fps.forward(),reel)
-	else: sim.tick(dt,input,dash_pending,Vector2.ZERO,reel)
+	play_step(dt,movement_input(),Input.is_key_pressed(KEY_SHIFT))
+
+func play_step(dt,input,reel):
+	sim.tick(dt,input,dash_pending and (lesson==null or lesson.step==4),reel)
+	if lesson and lesson.tick(sim,dt,input):
+		mode = "graduated"
 	dash_pending = false
 	for event in sim.events: sound.play_fx(event)
 	sim.events.clear()
@@ -182,17 +185,15 @@ func _process(dt):
 	clock += dt
 	alert_time = maxf(0,alert_time-dt)
 	pointer = get_global_mouse_position()
-	if not test_mode() and DisplayServer.get_name()!="headless":
-		var desired = Input.MOUSE_MODE_CAPTURED if is_fps_play() else Input.MOUSE_MODE_VISIBLE
-		if Input.mouse_mode!=desired: Input.mouse_mode = desired
 	if mode=="splash":
 		splash_time += dt
 		if splash_time>=3.5: finish_splash()
-	elif mode=="title": intro = minf(2,intro+dt)
+	elif mode=="title":
+		if intro<0.34 and intro+dt>=0.34: sound.play_fx("forge")
+		intro = minf(2,intro+dt)
 	elif mode=="lore": lore_open = minf(1,lore_open+dt*1.8)
 	sound.target = 1 if run_active else 0
 	sound.shuffle_gameplay = run_active
-	sound.tension = (2 if sim.boss_alive else 1) if mode=="play" else 0
 	queue_redraw()
 
 func finish_splash():
@@ -213,17 +214,11 @@ func request_quit():
 
 func _input(event):
 	if not initialized: return
-	if is_fps_play() and event is InputEventMouseMotion:
-		if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-			fps.yaw = wrapf(fps.yaw+event.screen_relative.x*0.0027,-PI,PI)
-			fps.pitch = clampf(fps.pitch+event.screen_relative.y*0.0027,-0.55,0.55)
-		return
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if mode=="splash": finish_splash(); return
 		if mode=="play":
-			if not profile.first_person:
-				var target = get_global_mouse_position()+sim.camera-Vector2(240,135)
-				sim.flick_rope(sim.unit(target-sim.player))
+			var target = get_global_mouse_position()+sim.camera-Vector2(240,135)
+			sim.flick_rope(sim.unit(target-sim.player))
 			return
 		for i in range(buttons.size()-1,-1,-1):
 			if buttons[i].rect.has_point(get_global_mouse_position()):
@@ -245,10 +240,7 @@ func _input(event):
 			if key==KEY_ESCAPE: mode = "pause"; sound.play_fx("menu")
 			elif key==KEY_SPACE: dash_pending = true
 			elif key==KEY_K: sim.parry()
-			elif key==KEY_J and not profile.first_person: sim.flick_rope(sim.aim)
-			elif is_fps_play() and key in [KEY_Q,KEY_R]:
-				fps.cycle()
-				sound.play_fx("menu")
+			elif key==KEY_J: sim.flick_rope(sim.aim)
 			return
 		if key==KEY_ESCAPE:
 			match mode:
@@ -260,6 +252,9 @@ func _input(event):
 		if mode=="title":
 			match key:
 				KEY_ENTER: action("endless")
+				KEY_T: action("train")
+				KEY_LEFT: action("arena:-1")
+				KEY_RIGHT: action("arena:1")
 				KEY_F: action("forge")
 				KEY_E: action("loadout")
 				KEY_H: action("guide")
@@ -268,6 +263,7 @@ func _input(event):
 		elif mode=="lore":
 			if key==KEY_UP: lore_index = posmod(lore_index-1,12)
 			if key==KEY_DOWN: lore_index = (lore_index+1)%12
+		elif mode=="graduated" and key==KEY_ENTER: action("endless")
 		elif mode=="pause" and key==KEY_ENTER: action("resume")
 		elif mode=="result" and key==KEY_ENTER: action("restart")
 
@@ -286,14 +282,16 @@ func action(id: String):
 		"title":
 			bank()
 			mode = "title"; run_active = false; intro = 2
-		"endless","restart":
+		"arena":
+			profile.arena = posmod(profile.arena+int(parts[1]),LEVELS.size())
+		"train","endless","restart":
 			bank()
-			begin_run()
+			begin_run(-1,parts[0]=="train" or (parts[0]=="restart" and sim.practice))
 		"pick":
 			if mode!="draft": return
 			sim.choose_perk(offers[int(parts[1])])
 			mode = "play"
-			sim.tell(LEVELS[sim.level] if sim.wave%6==0 else "TEMPERED",1.2)
+			sim.tell(LEVELS[sim.level],1.2)
 		"guide","forge","loadout","lore":
 			mode = parts[0]; run_active = false
 			if mode=="lore": lore_open = 0; lore_index = 0
@@ -327,12 +325,18 @@ func action(id: String):
 		"fps": profile.fps_index = (profile.fps_index+1)%5
 		"vsync": profile.vsync = not profile.vsync
 		"effects": profile.effects = (profile.effects+1)%3
-		"lighting","shake","show_fps","first_person": profile[parts[0]] = not profile[parts[0]]
+		"lighting","shake","show_fps": profile[parts[0]] = not profile[parts[0]]
+		"preview":
+			var cues = ["parry","hit","dash","heal","boss","forge"]
+			sound.play_fx(cues[preview_index])
+			preview_index = (preview_index+1)%cues.size()
+			return
 		"volume":
 			var key = "music_volume" if parts[1]=="music" else "effects_volume"
 			profile[key] = clampf(profile[key]+int(parts[2])*0.1,0,1)
 		"quit": request_quit(); return
 	save_profile()
 	if parts[0] in ["display_mode","resolution","fps","vsync","volume"]: apply_settings()
-	sound.play_fx("menu")
+	if parts[0] in ["upgrade","gear","pick"]: sound.play_fx("forge")
+	elif parts[0] not in ["train","endless","restart"]: sound.play_fx("menu")
 	queue_redraw()

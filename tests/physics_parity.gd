@@ -13,6 +13,7 @@ func run_case(gear: bool) -> bool:
 		profile.rope_equipped = 3
 		profile.stone_tier = 3
 		profile.stone_equipped = 2
+	sim.layouts = JSON.parse_string(FileAccess.get_file_as_string("res://tests/reference_layouts.json"))
 	sim.start(0,profile,true)
 	var path = "res://tests/physics_reference.gear.json" if gear else "res://tests/physics_reference.json"
 	var frames = JSON.parse_string(FileAccess.get_file_as_string(path))

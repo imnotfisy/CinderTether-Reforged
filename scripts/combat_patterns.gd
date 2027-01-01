@@ -85,8 +85,8 @@ func steer(sim,e,radius):
 			push += d.normalized()*minf(2.2,space*space/ds-1)
 	e.push = push.limit_length(1.6)
 
-func shoot(sim,p,dir,speed):
-	sim.bolts.append({"pos":p,"vel":dir*speed,"life":2.8})
+func shoot(sim,e,dir,speed):
+	sim.bolts.append({"pos":e.pos,"damage":sim.SPECIAL[e.kind],"vel":dir*speed,"life":2.8})
 
 func decide(sim,e,dt,radius):
 	var k = e.kind
@@ -108,18 +108,18 @@ func decide(sim,e,dt,radius):
 			match k:
 				1,8: e.rush = 0.45
 				3:
-					sim.pulse(e.pos)
+					sim.pulse(e.pos,sim.SPECIAL[k])
 					var count = 10 if e.enraged else 8
 					for j in range(count):
-						shoot(sim,e.pos,e.dir.rotated(j*TAU/count),82)
+						shoot(sim,e,e.dir.rotated(j*TAU/count),82)
 					if e.enraged:
 						e.rush = 0.52
 						e.timer = 1.8
-				4: shoot(sim,e.pos,e.dir,113)
-				6: sim.pulse(e.pos)
-				9: sim.pulse(e.target,56)
+				4: shoot(sim,e,e.dir,113)
+				6: sim.pulse(e.pos,sim.SPECIAL[k])
+				9: sim.pulse(e.target,sim.SPECIAL[k],56)
 				10:
-					for angle in [-0.32,0.0,0.32]: shoot(sim,e.pos,e.dir.rotated(angle),104)
+					for angle in [-0.32,0.0,0.32]: shoot(sim,e,e.dir.rotated(angle),104)
 				11:
 					e.pos = e.target
 					sim.burst(e.pos,Color("#d7a2ff"),14,50)

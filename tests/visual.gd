@@ -19,6 +19,16 @@ func run():
 	game.finish_splash()
 	game.intro = 2
 	await capture(dir.path_join("title.png"))
+	game.action("arena:1")
+	await capture(dir.path_join("title2.png"))
+	game.action("train")
+	await capture(dir.path_join("training.png"))
+	game.lesson.step = 5
+	game.lesson.position_player(game.sim)
+	game.lesson.timer = 1
+	game.play_step(0.01,Vector2.ZERO,false)
+	await capture(dir.path_join("parry.png"))
+	game.action("title")
 	game.action("forge")
 	await capture(dir.path_join("forge.png"))
 	game.action("guide")
@@ -52,7 +62,7 @@ func run():
 	for j in range(445):
 		game.sim.tick(1.0/120,Vector2.RIGHT.rotated(j/38.0),false)
 	await capture(dir.path_join("action.png"))
-	game.begin_run()
+	game.begin_run(4)
 	game.sim.enemies.clear()
 	game.sim.wave = 9
 	game.sim.message_time = 0
@@ -65,8 +75,6 @@ func run():
 		e.wind = 0.4 if i in [8,10] else 0.0
 		e.dir = (game.sim.player-e.pos).normalized()
 	await capture(dir.path_join("mob.png"))
-	game.profile.first_person = true
-	await capture(dir.path_join("fps.png"))
 	game.mode = "draft"
 	game.offers = [2,3,6]
 	await capture(dir.path_join("draft.png"))

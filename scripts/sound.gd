@@ -17,9 +17,10 @@ var effects_volume = 0.65
 var effects = {}
 var voices: Array[AudioStreamPlayer] = []
 var voice_index = 0
-var ambience: Array[AudioStreamPlayer] = []
-var tension = 0
-var ambience_levels = [0.0,0.0]
+var cooldowns = {}
+var hit = 0
+const GAPS = {"hit":52,"break":75,"bolt":125,"heal":125,"parry":95,"menu":35}
+const GAIN = {"hit":0.50,"break":0.53,"bolt":0.48,"boss":0.66,"hurt":0.69,"menu":0.83}
 
 func _ready():
 	music_rng.randomize()
@@ -34,60 +35,9 @@ func _ready():
 		var p = AudioStreamPlayer.new()
 		add_child(p)
 		voices.append(p)
-	for i in range(2):
-		var p = AudioStreamPlayer.new()
-		p.stream = make_ambience(i)
-		p.volume_db = -80
-		add_child(p)
-		ambience.append(p)
-	effects = {
-		"menu":make_fx(540,720,0.055,0),"start":make_fx(110,220,0.32,1),
-		"dash":make_fx(480,85,0.21,2),"hit":make_fx(105,43,0.14,2),
-		"melee":make_fx(360,135,0.12,2),
-		"hurt":make_fx(170,48,0.28,2),"heal":make_fx(440,660,0.25,0),
-		"bolt":make_fx(360,190,0.1,1)}
-
-func make_ambience(intensity: int) -> AudioStreamWAV:
-	var rate = 22050
-	var count = rate*4
-	var bytes = PackedByteArray()
-	bytes.resize(count*2)
-	for i in range(count):
-		var t = float(i)/rate
-		# Whole cycles over four seconds keep the loop continuous.
-		var pulse = 0.62+0.38*cos(TAU*t*(1 if intensity==0 else 2)/4)
-		var tone = sin(TAU*73.5*t)*0.55+sin(TAU*110*t)*0.25+sin(TAU*147*t)*0.12
-		if intensity==1: tone += sin(TAU*55*t)*0.28+sin(TAU*165*t)*0.12
-		bytes.encode_s16(i*2,int(tone*pulse*9000))
-	var stream = AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = rate
-	stream.data = bytes
-	stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	stream.loop_end = count
-	return stream
-
-func make_fx(start: float, finish: float, duration: float, wave: int) -> AudioStreamWAV:
-	var rate = 22050
-	var count = int(duration*rate)
-	var bytes = PackedByteArray()
-	bytes.resize(count*2)
-	var phase = 0.0
-	var random = RandomNumberGenerator.new()
-	random.seed = 4231
-	for i in range(count):
-		var t = float(i)/count
-		phase += TAU*lerpf(start,finish,t)/rate
-		var s = sin(phase)
-		if wave==1: s = s*0.8+sin(phase*2)*0.2
-		elif wave==2: s = s*0.35+random.randf_range(-1,1)*0.65
-		var env = minf(1,float(i)/100)*(1-t)*(1-t)
-		bytes.encode_s16(i*2,int(clampf(s*env*0.55,-1,1)*32767))
-	var stream = AudioStreamWAV.new()
-	stream.format = AudioStreamWAV.FORMAT_16_BITS
-	stream.mix_rate = rate
-	stream.data = bytes
-	return stream
+	for cue in ["menu","start","wave","boss","melee","dash","bolt","guard","parry",
+			"hurt","heal","forge","learn","break","dead","hit0","hit1","hit2"]:
+		effects[cue] = load("res://assets/chip/"+cue+".wav")
 
 func next_gameplay_track() -> int:
 	if playlist.is_empty():
@@ -119,25 +69,26 @@ func _process(dt):
 		if i==current_track and not tracks[i].playing: tracks[i].play()
 		tracks[i].volume_db = linear_to_db(maxf(0.0001,levels[i]*music_volume))
 		if levels[i]<=0 and i!=current_track and tracks[i].playing: tracks[i].stop()
-	for i in range(2):
-		ambience_levels[i] = move_toward(ambience_levels[i],1.0 if tension==i+1 else 0.0,dt/1.2)
-		if ambience_levels[i]>0 and not ambience[i].playing: ambience[i].play()
-		ambience[i].volume_db = linear_to_db(maxf(0.0001,ambience_levels[i]*music_volume*0.20))
-		if ambience_levels[i]<=0 and ambience[i].playing: ambience[i].stop()
 
 func play_fx(key: String):
-	if not effects.has(key): return
+	if effects_volume<=0: return
+	var now = Time.get_ticks_msec()
+	if now<cooldowns.get(key,0): return
+	cooldowns[key] = now+GAPS.get(key,0)
+	var gain = GAIN.get(key,0.8)
+	if key=="hit":
+		key += str(hit)
+		hit = (hit+1)%3
 	var p = voices[voice_index]
 	voice_index = (voice_index+1)%voices.size()
 	p.stream = effects[key]
-	p.volume_db = linear_to_db(maxf(0.0001,effects_volume*0.55))
+	p.volume_db = linear_to_db(maxf(0.0001,effects_volume*gain*0.52))
 	p.play()
 
 func stop_all():
 	set_process(false)
 	for p in tracks: p.stop()
 	for p in voices: p.stop()
-	for p in ambience: p.stop()
 
 func _exit_tree():
 	stop_all()

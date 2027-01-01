@@ -12,8 +12,8 @@ const ACCENT = Color("#e58442")
 const GOLD = Color("#f3be63")
 const EMBER = Color("#f16b38")
 const ART_NAMES = ["hero","crawler","charger","brute","warden","spitter","stalker","sentinel","splitter",
-	"pickup","portrait","stamp","backdrop","font","stone_0","stone_1","stone_2","stone_3",
-	"arena_0","arena_1","arena_2","arena_3","arena_4"]
+	"portrait","stamp","backdrop","font","stone_0","stone_1","stone_2","stone_3",
+	"arena_0","arena_1","arena_2","arena_3","arena_4","arena_5","arena_6","arena_7"]
 const ENEMIES = ["CRAWLER","CHARGER","BRUTE","WARDEN","SPITTER","STALKER","SENTINEL","SPLITTER","HARPOON","KILN","PRISM","VEIL"]
 const ENEMY_ART = ["crawler","charger","brute","warden","spitter","stalker","sentinel","splitter"]
 const LORE = [
@@ -29,13 +29,15 @@ const LORE = [
 	["Marks a pulse on the floor.","Leave the gold target circle."],
 	["Strafes and fires three bolts.","Parry the centre bolt with K."],
 	["Blinks to the violet sigil.","Sweep the mark as it arrives."]]
-const LEVELS = ["ASH ENTRANCE","IRON CAUSEWAY","EMBER VAULT","CRUCIBLE MAZE","WARDEN'S CROWN"]
+const LEVELS = ["ASH FOUNDRY","TIDE ENGINE","AMETHYST","BRASS MILL","FROST LINE","RED CHAPEL","MOSS GARDEN","STAR COURT"]
 const STONE_NAMES = ["BASALT","FLINT","OBSIDIAN","CINDERITE","SUNBURST","RIME"]
 const ROPE_NAMES = ["HEMP","IRON CHAIN","SILKLINE","COIL CABLE","BRIAR","AEGIS"]
 const STONE_DESC = ["Balanced swing","Light, fast, -18% hit","Heavy, +40% hit","Agile, +20% hit","Blast on impact","Chills targets"]
 const ROPE_DESC = ["Balanced reach","Tight, -12% reach","Smooth, +16% reach","Long, +27% reach","+0.42 rope damage","Parry +0.14 sec"]
 const GEAR_COSTS = [0,160,320,500,700,850]
 const TEAL = Color("#6fe0c8")
+const LIGHTS = [Color("#ffab40"),Color("#70f9dc"),Color("#f2aaff"),Color("#ffd559"),
+	Color("#99eaff"),Color("#ff8190"),Color("#c0f454"),Color("#ffe3ad")]
 const CORD = [Color("#c08a4a"),Color("#a7aeb4"),Color("#58c6bf"),Color("#d16c42"),Color("#de6b94"),Color("#84aafa")]
 const TIERS = ["stone_tier","fracture","magnet","rope_tier","barbs","guard"]
 const PRICES = [100,250,500,800,1200]
@@ -49,7 +51,7 @@ const UPGRADES = [
 const PERKS = [
 	["HEAVY CORE","Stone hits deal","+22% base damage."],
 	["LONG ARM","Extend your rope","by another 8%."],
-	["IRON HEART","+1 max armor.","Repair 3 armor."],
+	["IRON HEART","+50 max HP.","Restore 75 HP."],
 	["AFTERSHOCK","Hits blast nearby","enemies for 0.65."],
 	["COLD SNAP","Slow enemies on","impact for 0.65s."],
 	["RAZOR WIRE","Fast rope cuts","for +0.42 damage."],
@@ -57,7 +59,8 @@ const PERKS = [
 	["RESONANCE","+2 parry damage.","+24 pickup range."]]
 var alert_time = 0.0
 var alert_text = ""
-var fps = preload("res://scripts/fps_controller.gd").new()
+const Training = preload("res://scripts/training.gd")
+var lesson
 var offers = []
 const CAPS = [30,60,120,144,0]
 const RESOLUTIONS = [Vector2i(960,540),Vector2i(1200,675),Vector2i(1600,900),Vector2i(1920,1080)]
@@ -139,20 +142,13 @@ func panel(r: Rect2):
 			box(Rect2(x-1,y-1,1,1),GOLD)
 
 func button(r: Rect2, label: String, action: String, hint: String = ""):
-	box(r,LINE)
-	box(r.grow(-1),Color("#81432b") if r.has_point(pointer) else INK)
-	box(Rect2(r.position+Vector2(2,2),Vector2(2,r.size.y-4)),ACCENT)
-	txt(label,r.position+Vector2(9,(r.size.y-7)/2),TEXT)
+	var hot = r.has_point(pointer)
+	box(r,TEAL if hot else Color("#59414a"))
+	box(r.grow(-1),Color("#203b3e") if hot else Color("#2b222c"))
+	txt(label,r.position+Vector2(7,(r.size.y-7)/2),TEAL if hot else TEXT)
 	if hint!="":
-		txt(hint,Vector2(r.end.x-7-hint.length()*6,r.position.y+(r.size.y-7)/2),MUTED)
+		txt(hint,Vector2(r.end.x-6-hint.length()*6,r.position.y+(r.size.y-7)/2),GOLD if hot else MUTED)
 	buttons.append({"rect":r,"action":action})
-
-func book_icon(p: Vector2):
-	for dx in [0,8]:
-		box(Rect2(p+Vector2(dx,0),Vector2(7,10)),GOLD)
-		box(Rect2(p+Vector2(dx+1,1),Vector2(5,8)),INK)
-		box(Rect2(p+Vector2(dx+2,3),Vector2(3,1)),GOLD)
-		box(Rect2(p+Vector2(dx+2,5),Vector2(3,1)),GOLD)
 
 func _draw():
 	if art.is_empty(): return
@@ -161,9 +157,7 @@ func _draw():
 	if mode=="splash":
 		splash_view()
 		return
-	if mode=="play" and profile.first_person:
-		fps.renderer.render(self,sim,fps.yaw,clock,fps.weapon,fps.kick,fps.pitch)
-	else: world_view()
+	if mode!="title": world_view()
 	if profile.get("lighting",true):
 		# Thin shaded borders keep the pixel art readable without a screen texture.
 		for i in range(5):
@@ -179,6 +173,7 @@ func _draw():
 		match mode:
 			"title": title_view()
 			"draft": draft_view()
+			"graduated": graduation_view()
 			"settings": settings_view()
 			"forge": forge_view()
 			"loadout": loadout_view()
@@ -194,6 +189,26 @@ func _draw():
 		box(Rect2(408,2,70,13),INK)
 		txt("FPS %d" % Engine.get_frames_per_second(),Vector2(413,5),GOLD)
 
+func arena_lights(offset: Vector2):
+	var hue = LIGHTS[sim.level]
+	for wall in sim.pillars:
+		var p = wall.get_center()-offset
+		var pulse = 0.5+0.5*sin(clock*2.6+wall.position.x*0.1)
+		draw_circle(p,24,Color(hue,pulse*0.045))
+		box(Rect2(p.x-9,p.y+17,18,1),Color(hue,pulse*0.8))
+	# Ambient motes stay smaller and dimmer than projectiles.
+	for i in range([0,20,40][profile.effects]):
+		var t = clock*(4.0+i%9)
+		var x = 32+fmod(i*191.83,655)+6*sin(t*0.09+i)
+		var y = 38+fmod(i*71.21+t,346)
+		if sim.level in [0,1,3,5]: y = 420-y
+		var p = (Vector2(x,y)-offset).floor()
+		var opacity = 0.2+0.17*sin(t*0.21+i)
+		box(Rect2(p,Vector2(1,2 if sim.level in [0,4,5] else 1)),Color(hue,opacity))
+		if sim.level==7 and opacity>0.33:
+			box(Rect2(p-Vector2(1,0),Vector2(3,1)),Color(hue,opacity*0.5))
+			box(Rect2(p-Vector2(0,1),Vector2(1,3)),Color(hue,opacity*0.5))
+
 func world_view():
 	var viewing_run = run_active
 	var cam = sim.camera if viewing_run else Vector2(360,210)
@@ -201,11 +216,10 @@ func world_view():
 		cam += Vector2(sin(clock*137),cos(clock*173))*sim.camera_shake*10
 	# The original renderer truncates world coordinates to the pixel grid.
 	var offset = Vector2(int(clampf(cam.x-240,0,240)),int(clampf(cam.y-135,0,150)))
-	var level = sim.level if viewing_run else 0
+	var level = sim.level if viewing_run else profile.arena
 	draw_texture(art["arena_%d" % level],-offset)
-	if not viewing_run:
-		if mode=="title": attract()
-		return
+	if not viewing_run: return
+	if profile.lighting: arena_lights(offset)
 	for ghost in sim.ghosts:
 		draw_texture(art.hero,ghost.pos-offset-art.hero.get_size()/2,Color(1,0.67,0.3,ghost.ttl*3))
 	for f in sim.flashes:
@@ -213,7 +227,12 @@ func world_view():
 	for i in range(1,sim.trail.size()):
 		draw_line(sim.trail[i-1]-offset,sim.trail[i]-offset,Color(CORD[profile.rope_equipped],i*0.045),1+i*0.56)
 	for p in sim.pickups:
-		sprite("pickup",p.pos-offset+Vector2(0,sin(clock*4)*1.5))
+		var q = p.pos-offset+Vector2(0,sin(clock*4)*1.5)
+		draw_circle(q,12,Color(TEAL,0.17))
+		draw_colored_polygon(PackedVector2Array([q+Vector2(-7,-7),q+Vector2(7,-7),q+Vector2(7,3),q+Vector2(0,9),q+Vector2(-7,3)]),TEAL)
+		box(Rect2(q-Vector2(5,5),Vector2(10,9)),INK)
+		box(Rect2(q-Vector2(3,1),Vector2(7,2)),TEAL)
+		box(Rect2(q-Vector2(1,3),Vector2(2,6)),TEAL)
 	for r in sim.rings:
 		draw_arc(r.pos-offset,r.radius,0,TAU,64,EMBER,2)
 	for e in sim.enemies:
@@ -298,6 +317,12 @@ func world_view():
 	for p in sim.particles:
 		box(Rect2(p.pos-offset,Vector2.ONE*p.size),Color(p.color,rgb_alpha(p)))
 
+	for n in sim.changes:
+		var q = n.pos-offset-Vector2(0,16+40*(0.78-n.ttl))
+		var label = ("+" if n.amount>0 else "")+str(n.amount)
+		box(Rect2(q.x-13,q.y-2,26,11),Color(INK,0.9))
+		center(label,q.y,TEAL if n.amount>0 else Color("#ff8c71"),1,q.x)
+
 func foe_texture(e):
 	if e.kind<8: return art[ENEMY_ART[e.kind]]
 	return art["foe%d_%d" % [e.kind,int(e.phase*1.7)%4]]
@@ -311,17 +336,11 @@ func foe_tint(e):
 	return Color.WHITE
 
 func attract():
-	box(Rect2(0,0,480,270),Color(0.06,0.04,0.07,0.48))
-	var p = Vector2(348,115)
-	for r in [62,80,84]:
-		draw_arc(p,r,0,TAU,96,Color("#694437"),1)
-	for i in range(48):
-		var d = Vector2.RIGHT.rotated(i*TAU/48+clock*0.05)
-		draw_line(p+d*74,p+d*80,GOLD if i%6==0 else LINE,2)
+	var p = Vector2(351,98)
 	var a = clock*1.6
 	for j in range(12):
-		draw_arc(p,72,a-j*0.09-0.09,a-j*0.09,4,Color(GOLD,0.42-j*0.033),6-j*0.4)
-	var tip = p+Vector2.RIGHT.rotated(a)*72
+		draw_arc(p,47,a-j*0.09-0.09,a-j*0.09,4,Color(GOLD,0.42-j*0.033),6-j*0.4)
+	var tip = p+Vector2.RIGHT.rotated(a)*47
 	var prev = p
 	for i in range(1,12):
 		var b = p.lerp(tip,i/11.0)-Vector2.RIGHT.rotated(a+PI/2)*sin(i*PI/11)*8
@@ -329,13 +348,10 @@ func attract():
 		draw_line(prev,b,CORD[profile.rope_equipped],3)
 		draw_circle(b,1,GOLD)
 		prev = b
-	sprite("stone_%d" % profile.stone_equipped,tip,1.55,a)
-	sprite("hero",p+Vector2(0,sin(clock*3)*2),2.4)
-	for i in range(4):
-		sprite("foe%d_%d" % [8+i,int(clock*6+i)%4],p+Vector2(101 if i%2 else -101,62 if i>1 else -62),1.3)
-	for i in range(36):
-		var pos = Vector2(220+fmod(i*45.73,258)+3*sin(i+clock),208-fmod(clock*(7+i%9)+i*66.1,200))
-		box(Rect2(pos,Vector2(1,2)),Color(GOLD,0.38))
+	sprite("stone_%d" % profile.stone_equipped,tip,1.25,a)
+	sprite("hero",p+Vector2(0,sin(clock*3)*2),1.65)
+	for i in range(2):
+		sprite("foe%d_%d" % [8+(profile.arena+i)%4,int(clock*6+i)%4],p+Vector2(-75 if i==0 else 75,-18 if i==0 else 19),1.05)
 
 func rgb_alpha(p: Dictionary) -> float:
 	return clampf(p.life/p.max+0.3,0,1)
@@ -365,14 +381,23 @@ func splash_view():
 	box(Rect2(130,248,220*clampf(splash_time/3.5,0,1),2),ACCENT)
 
 func title_view():
-	panel(Rect2(10,9,210,252))
-	txt("FURNACE PIT",Vector2(23,19),ACCENT)
-	txt("CINDER",Vector2(22,35),INK,4)
-	txt("CINDER",Vector2(20,32),GOLD,4)
-	txt("TETHER",Vector2(22,66),INK,4)
-	txt("TETHER",Vector2(20,63),GOLD,4)
+	var area = profile.arena
+	var tint = LIGHTS[area]
+	# Blackened brass fascia and a live stage window.
+	box(Rect2(0,0,W,H),Color("#15131c"))
+	for j in range(54):
+		box(Rect2(0,j*5,224,5),Color(EMBER,0.12*pow(1.0-j/54.0,2)))
+	for i in range(38):
+		var p = Vector2(9+fmod(i*81.57,208),121-fmod(clock*(4+i%10)+i*26.83,118))
+		box(Rect2(p,Vector2.ONE),Color(GOLD,0.4))
+	for j in range(2):
+		var word = ["CINDER","TETHER"][j]
+		var point = Vector2(19,15+39*j)
+		txt(word,point+Vector2(3,5),Color("#0d0b12"),5)
+		txt(word,point+Vector2(0,3),Color("#ad4528"),5)
+		txt(word,point,Color("#ffe0a0") if j==0 else GOLD,5)
 	var t = clampf(intro/0.34,0,1)
-	sprite("stamp",Vector2(145,85-(1-t*t)*82),1,-0.2)
+	sprite("stamp",Vector2(153,90-(1-t*t)*115),1.16,-0.19)
 	var age = intro-0.34
 	if age>=0 and age<0.85:
 		for i in range(60):
@@ -380,30 +405,107 @@ func title_view():
 			var vy = -20-absf(cos(i*24.7))*90
 			var p = Vector2(145+sin(i*17.2)*40+vx*age,88+vy*age+65*age*age)
 			box(Rect2(p,Vector2(2,2) if age<0.2 else Vector2.ONE),GOLD if i%3==0 else EMBER)
-	box(Rect2(23,98,182,1),LINE)
-	button(Rect2(23,104,183,28),"PLAY ENDLESS","endless","ENTER")
-	box(Rect2(25,106,3,24),TEAL)
-	for i in range(6):
-		var row = [["FORGE","forge","F"],["EQUIPMENT","loadout","E"],["FIELD GUIDE","guide","H"],["LORE BOOK","lore","L"],["SETTINGS","settings","O"],["QUIT","quit",""]][i]
-		button(Rect2(23,135+i*20,183,18),row[0],row[1],row[2])
-	center("THE ENDLESS FOUNDRY",18,GOLD,1,348)
-	panel(Rect2(231,211,238,50))
+	var play = Rect2(16,114,190,31)
+	box(Rect2(16,117,190,31),Color("#a5452a"))
+	box(play,Color("#ffdf93") if play.has_point(pointer) else GOLD)
+	draw_colored_polygon(PackedVector2Array([Vector2(25,123),Vector2(34,129),Vector2(25,136)]),INK)
+	txt("ENDLESS",Vector2(43,123),INK,2)
+	box(Rect2(155,121,44,17),INK)
+	txt("ENTER",Vector2(162,126),GOLD)
+	buttons.append({"rect":play,"action":"endless"})
+	button(Rect2(16,154,190,23),"TUTORIAL","train","T")
+	for i in range(4):
+		var row = [["FORGE","forge","F"],["EQUIPMENT","loadout","E"],["LORE BOOK","lore","L"],["SETTINGS","settings","O"]][i]
+		button(Rect2(16+(i%2)*97,181+(i/2)*26,93,22),row[0],row[1],row[2])
+	box(Rect2(223,0,1,233),LINE)
+	txt("STARTING ARENA",Vector2(240,15),tint)
+	txt("%02d / %02d" % [area+1,LEVELS.size()],Vector2(356,15),MUTED)
+	var stage = Rect2(239,32,225,132)
+	box(stage.grow(2),tint.darkened(0.38))
+	draw_texture_rect(art["arena_%d" % area],stage,false)
+	attract()
+	for i in range(LEVELS.size()):
+		box(Rect2(241+i*28,170,25,2),tint if i==area else LINE)
+	for i in range(2):
+		var r = Rect2(238+i*202,179,25,23)
+		box(r,tint if r.has_point(pointer) else LINE)
+		box(r.grow(-1),BG)
+		var tip = r.get_center()+Vector2((i*2-1)*2,0)
+		for j in range(5):
+			for side in [-1,1]:
+				box(Rect2(tip+Vector2((1-i*2)*j,side*j),Vector2(2,2)),tint)
+		buttons.append({"rect":r,"action":"arena:%d" % (i*2-1)})
+	center(LEVELS[area],184,tint,2,351)
+	for i in range(2):
+		var x = 251+i*115
+		if i==0: sprite("stone_%d" % profile.stone_equipped,Vector2(x,218),0.9)
+		else:
+			for j in range(7): draw_circle(Vector2(x-8+j*3,217+3*sin(j)),2,CORD[profile.rope_equipped])
+		txt(STONE_NAMES[profile.stone_equipped] if i==0 else ROPE_NAMES[profile.rope_equipped],Vector2(x+15,214))
+	box(Rect2(0,235,480,35),Color("#100e16"))
+	box(Rect2(0,235,480,1),LINE)
 	for i in range(3):
-		var x = 272+76*i
-		center(["BEST WAVE","HIGH SCORE","CINDERS"][i],224,MUTED,1,x)
-		center(str([profile.endless_best,profile.best,profile.cinders][i]),239,TEAL if i==2 else GOLD,1,x)
+		var x = 17+i*118
+		txt(["BEST WAVE","HIGH SCORE","CINDERS"][i],Vector2(x,242),MUTED)
+		txt(str([profile.endless_best,profile.best,profile.cinders][i]),Vector2(x,254),TEAL if i==2 else GOLD)
+	button(Rect2(354,243,61,20),"GUIDE","guide","H")
+	button(Rect2(420,243,45,20),"QUIT","quit")
+
+func training_hud():
+	var i = lesson.step
+	if i>=lesson.LESSONS.size(): return
+	var y = 29 if sim.player.y-sim.camera.y>-51 else 192
+	box(Rect2(33,y,414,49),Color(INK,0.95))
+	box(Rect2(33,y,3,49),TEAL)
+	txt("TRAINING  %d / 7" % (i+1),Vector2(45,y+7),TEAL)
+	txt(lesson.LESSONS[i][0],Vector2(152,y+7),GOLD)
+	txt("ESC / PAUSE",Vector2(368,y+7),MUTED)
+	txt(lesson.LESSONS[i][1],Vector2(45,y+21))
+	var hint = ["","CHANGE DIRECTION  /  W   D   S   A","RELEASE SHIFT" if lesson.reeled else "HOLD SHIFT",
+		"THE STONE OR THE MOVING ROPE CAN HIT",
+		"DASH KILLS DO NOT RECHARGE YOUR DASH","K / PARRY","ARMOR RESTORES UP TO 50 HP"][i]
+	if i<3:
+		var amount = [lesson.travel/60.0,absf(lesson.turns)/4.4,sim.reel][i]
+		box(Rect2(45,y+37,128,3),LINE)
+		box(Rect2(45,y+37,128*clampf(amount,0,1),3),GOLD)
+	txt(hint,Vector2(182 if i<3 else 45,y+34),TEAL)
+	if i==5:
+		var near = not sim.bolts.is_empty() and sim.bolts[0].pos.distance_to(sim.player)<49
+		var pos = sim.player-sim.camera+Vector2(240,135)
+		draw_arc(pos,49,0,TAU,48,TEAL if near else MUTED,1)
+		if near: center("PARRY NOW",pos.y+32,GOLD,1,pos.x)
+	if i in [3,4,6]:
+		var target = sim.pickups[0] if i==6 else sim.enemies[0]
+		var pos = target.pos-sim.camera+Vector2(240,135)
+		draw_arc(pos,16+sin(clock*5),0,TAU,24,TEAL if i==6 else GOLD,1)
+
+func graduation_view():
+	panel(Rect2(57,43,366,184))
+	center("TRAINING COMPLETE",61,GOLD,2)
+	center("YOUR FIRST RUN",91,TEAL)
+	center("Clear wave 1 to unlock the dash permanently.",108)
+	center("Regular kills recharge it. Dash kills do not.",121)
+	center("Pick a perk and change arenas every 3 waves.",134)
+	center("Spend earned cinders at the forge between runs.",147)
+	button(Rect2(76,180,154,26),"MAIN MENU","title","ESC")
+	button(Rect2(239,180,165,26),"PLAY ENDLESS","endless","ENTER")
 
 func hud():
 	box(Rect2(0,0,W,21),INK)
 	box(Rect2(0,20,W,1),LINE)
-	txt("HP %d/%d" % [sim.hp,sim.max_hp],Vector2(7,7),EMBER if sim.hp<3 else TEXT)
-	for i in range(mini(sim.max_hp,10)):
-		box(Rect2(64+i*5,6,4,9),ACCENT if sim.hp>i else LINE)
-	txt("WAVE %02d" % sim.wave,Vector2(123,7),GOLD)
-	txt("%07d" % sim.score,Vector2(190,7))
-	txt("+%d C" % sim.earned,Vector2(275,7),TEAL)
-	txt("LEFT %02d" % sim.enemies.size(),Vector2(343,7),MUTED)
-	if profile.first_person and sim.parry_time>0: draw_arc(Vector2(240,121),21,0,TAU,32,TEAL,2)
+	var health_color = Color("#ff7460") if sim.hp<=sim.max_hp*0.2 else TEAL
+	txt("HP %d/%d" % [sim.hp,sim.max_hp],Vector2(7,7),health_color)
+	box(Rect2(79,7,57,7),LINE)
+	box(Rect2(79,7,57.0*sim.hp/sim.max_hp,7),health_color)
+	for i in range(1,10): box(Rect2(79+roundi(5.7*i),7,1,7),INK)
+	if sim.practice:
+		txt("PRACTICE  /  NO PROGRESS SAVED",Vector2(155,7),GOLD)
+		training_hud()
+	else:
+		txt("WAVE %02d" % sim.wave,Vector2(146,7),GOLD)
+		txt("%07d" % sim.score,Vector2(209,7))
+		txt("+%d C" % sim.earned,Vector2(277,7),TEAL)
+		txt("LEFT %02d" % sim.enemies.size(),Vector2(348,7),MUTED)
 	if sim.combo>=2:
 		box(Rect2(6,26,56,16),INK)
 		txt("X%d" % mini(sim.combo,5),Vector2(11,30),GOLD)
@@ -414,27 +516,20 @@ func hud():
 				box(Rect2(148,23,184,5),INK)
 				box(Rect2(150,24,180*clampf(e.hp/e.max_hp,0,1),3),EMBER)
 				break
-	if sim.hp<=2 and sim.invulnerable>0.4 and profile.lighting:
-		draw_rect(Rect2(1,21,478,230),Color(EMBER,0.45*sim.invulnerable),false,3)
+	if sim.hp<=sim.max_hp*0.2 and sim.invulnerable>0 and profile.lighting:
+		draw_rect(Rect2(1,21,478,230),Color(EMBER,minf(0.5,sim.invulnerable)),false,3)
 	box(Rect2(0,251,W,19),INK)
 	box(Rect2(0,251,W,1),LINE)
-	if profile.first_person:
-		txt(fps.NAMES[fps.weapon]+" / Q",Vector2(6,257),GOLD)
-		if fps.weapon>=2: txt("%02d" % fps.charge,Vector2(124,257),TEAL)
-		# Bearing marks for threats behind the camera.
-		for e in sim.enemies:
-			var dir = (e.pos-sim.player).rotated(-fps.yaw).normalized()
-			draw_circle(Vector2(431,66)+Vector2(dir.y,-dir.x)*26,2,EMBER if e.wind<=0 else GOLD)
-		draw_arc(Vector2(431,66),26,0,TAU,32,Color(1,1,1,0.26),1)
-	else:
-		txt("REEL" if sim.reel>0 else "SWING",Vector2(8,257),TEAL if sim.reel>0 else MUTED)
-		box(Rect2(45,265,98*(1-sim.flick_cd/0.6),1),TEAL)
-		box(Rect2(45,258,98,5),LINE)
-		box(Rect2(45,258,98*clampf(sim.stone_speed/260,0,1),5),GOLD if sim.stone_speed>58 else MUTED)
+	txt("REEL" if sim.reel>0 else "SWING",Vector2(8,257),TEAL if sim.reel>0 else MUTED)
+	box(Rect2(45,265,98*(1-sim.flick_cd/0.6),1),TEAL)
+	box(Rect2(45,258,98,5),LINE)
+	box(Rect2(45,258,98*clampf(sim.stone_speed/260,0,1),5),GOLD if sim.stone_speed>58 else MUTED)
 	txt("K / PARRY",Vector2(162,257),TEAL if sim.parry_cooldown<=0 else MUTED)
 	box(Rect2(223,258,47,5),LINE)
 	box(Rect2(223,258,47*clampf(1-sim.parry_cooldown/(0.95-profile.guard*0.08),0,1),5),TEAL)
-	txt(("SPACE / DASH READY" if sim.dash_ready else "KILL TO RECHARGE DASH") if profile.dash_unlocked else "CLEAR WAVE 1 FOR DASH",Vector2(293,257),GOLD if sim.dash_ready else MUTED)
+	if sim.practice and lesson.step!=4:
+		txt("SPACE / DASH IN LESSON 5" if lesson.step<4 else "SPACE / DASH",Vector2(293,257),MUTED)
+	else: txt(("SPACE / DASH READY" if sim.dash_ready else "KILL TO RECHARGE DASH") if profile.dash_unlocked or sim.practice else "CLEAR WAVE 1 FOR DASH",Vector2(293,257),GOLD if sim.dash_ready else MUTED)
 	if sim.wave==1 and not profile.dash_unlocked and sim.message_time<=0:
 		box(Rect2(92,231,296,14),Color(INK,0.85))
 		center("HOLD SHIFT TO REEL IN / CLICK TO FLICK",234,TEXT)
@@ -488,15 +583,15 @@ func guide_view():
 		["SWING","Circle with WASD. Hold Shift to reel in. Click to flick."],
 		["DASH","Clear wave 1 to unlock Space. Dash kills never refill it."],
 		["PARRY","K or right click returns bolts and blocks expanding rings."],
-		["TEMPER","Perks every 3 waves. A new arena after each Warden."],
+		["TEMPER","New perk and arena every 3 waves. Warden every 6."],
 		["ELITES","Ember trails mean speed. Teal shields mean extra HP."],
 		["FORGE","Bank cinders each wave. Buy upgrades between runs."],
-		["FIRST PERSON","Mouse looks. Click or J attacks. Q cycles weapons."]]
+		["ARMOR","Start at 500 HP. Green shields restore up to 50 HP."]]
 	for i in range(rows.size()):
 		txt(rows[i][0],Vector2(35,48+i*25),TEAL)
 		txt(rows[i][1],Vector2(35,59+i*25))
 	button(Rect2(28,226,150,21),"BACK","title","ESC")
-	button(Rect2(282,226,164,21),"PLAY ENDLESS","endless")
+	button(Rect2(282,226,164,21),"START TUTORIAL","train")
 
 func lore_view():
 	var half = maxf(3,226*(1-pow(1-lore_open,3)))
@@ -521,7 +616,7 @@ func lore_view():
 	var tex = foe_texture({"kind":k,"phase":clock*4})
 	var size = tex.get_size()*minf(2.6,68.0/tex.get_height())
 	draw_texture_rect(tex,Rect2(Vector2(351,85)-size/2,size),false)
-	txt("BASE HP %.2f  /  DAMAGE 1" % sim.health(k,1),Vector2(252,128),MUTED)
+	txt("HP %.2f  HIT 3%s" % [sim.health(k,1),"  SPECIAL %d" % Sim.SPECIAL[k] if Sim.SPECIAL[k] else ""],Vector2(252,128),MUTED)
 	txt("BEHAVIOR",Vector2(252,148),ACCENT)
 	txt(LORE[k][0],Vector2(252,161))
 	if LORE[k].size()==3: txt(LORE[k][1],Vector2(252,172))
@@ -545,7 +640,8 @@ func draft_view():
 		center(PERKS[k][2],168,TEXT,1,x+70)
 		center("%d / TAKE" % (i+1),188,GOLD,1,x+70)
 		buttons.append({"rect":r,"action":"pick:%d" % i})
-	center("ALL PICKS REPAIR 1 ARMOR OR MORE",227,MUTED)
+	center("ALL PICKS RESTORE AT LEAST 10 HP",222,MUTED)
+	center("NEXT ARENA  /  "+LEVELS[(sim.level+1)%LEVELS.size()],239,TEAL)
 
 
 
@@ -566,9 +662,9 @@ func settings_view():
 		setting_row(111,"LIGHTING","ON" if profile.lighting else "OFF","lighting")
 		setting_row(144,"SCREEN SHAKE","ON" if profile.shake else "OFF","shake")
 		setting_row(177,"SHOW FPS","ON" if profile.show_fps else "OFF","show_fps")
-		setting_row(203,"FIRST PERSON","ON" if profile.first_person else "OFF","first_person")
 	else:
 		txt("SOUND EFFECTS VOLUME",Vector2(25,84))
+		button(Rect2(204,78,100,23),"TEST SOUND","preview")
 		button(Rect2(315,78,60,23),"-","volume:effects:-1")
 		button(Rect2(384,78,63,23),"+","volume:effects:1")
 		box(Rect2(25,113,420,7),LINE)
@@ -591,9 +687,9 @@ func setting_row(y: int,label: String,value: String,action: String):
 func pause_view():
 	panel(Rect2(114,25,252,223))
 	center("PAUSED",43,GOLD,2)
-	center(LEVELS[sim.level]+" / WAVE %02d" % sim.wave,67)
+	center("TUTORIAL" if sim.practice else LEVELS[sim.level]+" / WAVE %02d" % sim.wave,67)
 	center("KILLS %d   PARRIES %d" % [sim.kills,sim.parries],83,TEAL)
-	center("RESTART OR EXIT BANKS CINDERS",99,MUTED)
+	center("PRACTICE ONLY" if sim.practice else "RESTART OR EXIT BANKS CINDERS",99,MUTED)
 	if sim.cleared>=3:
 		panel(Rect2(6,58,105,151))
 		txt("RUN PERKS",Vector2(16,72),TEAL)
@@ -607,7 +703,7 @@ func pause_view():
 
 func result_view():
 	panel(Rect2(90,17,300,236))
-	center("ARMOR LOST",34,GOLD,2)
+	center("RUN OVER",34,GOLD,2)
 	center("WAVE %02d   /   SCORE %07d" % [sim.wave,sim.score],61)
 	center("%d KILLS   %d PARRIES   X%d BEST CHAIN" % [sim.kills,sim.parries,sim.best_combo],81,MUTED)
 	center("+%d CINDERS" % sim.earned,103,TEAL,2)

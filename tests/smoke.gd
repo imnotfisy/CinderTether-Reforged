@@ -57,7 +57,7 @@ func run():
 			check(game.mode=="draft" and game.offers.size()==3,"draft")
 			game.action("pick:1")
 			check(game.mode=="play" and not s.draft_due,"pick")
-		check(s.level==(w/6)%5,"arena rotation")
+		check(s.level==(w/3)%s.layouts.size(),"arena rotation")
 	s.spawn_enemy(0,s.player+Vector2.RIGHT*12,3)
 	s.enemies.back().birth = 0
 	s.tick(1.0/120,Vector2.RIGHT,true)
@@ -77,7 +77,7 @@ func run():
 	s.parry()
 	s.bolts.append({"pos":s.player+Vector2(15,0),"vel":Vector2(-95,0),"life":2.0})
 	s.tick(1.0/120,Vector2.ZERO,false)
-	check(s.parries==1 and s.bolts[0].friendly and s.hp==6,"bolt reflection")
+	check(s.parries==1 and s.bolts[0].friendly and s.hp==500,"bolt reflection")
 	for k in [8,9,10,11]:
 		game.begin_run()
 		s.spawn_enemy(k,s.player+Vector2(100,0),100)
@@ -91,19 +91,11 @@ func run():
 		if k==9: check(s.rings.size()==1,"mortar")
 		if k==10: check(s.bolts.size()==3,"fan")
 	game.begin_run()
-	s.player = Vector2(246,283)
-	s.spawn_enemy(0,Vector2(168,283),999)
-	s.player.x = 266
+	s.player = Vector2(216,112)
+	s.spawn_enemy(0,Vector2(106,112),999)
 	s.invulnerable = 100
 	for j in range(900): s.tick(1.0/120,Vector2.ZERO,false)
 	check(s.enemies[0].pos.distance_to(s.player)<35,"detour around pillar")
-	game.begin_run()
-	game.profile.first_person = true
-	for w in range(12):
-		s.spawn_enemy(w,Vector2(440,210),5)
-	for j in range(60): game._physics_process(1.0/120)
-	game.fps.cycle()
-	check(game.fps.fire(s),"first person shot")
 	game.sound.stop_all()
 	game.set_process(false)
 	await create_timer(0.25).timeout
