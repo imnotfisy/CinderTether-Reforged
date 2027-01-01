@@ -75,11 +75,28 @@ func run():
 		e.wind = 0.4 if i in [8,10] else 0.0
 		e.dir = (game.sim.player-e.pos).normalized()
 	await capture(dir.path_join("mob.png"))
+	game.action("leave")
+	await capture(dir.path_join("exit.png"))
+	game.action("suspend")
+	await capture(dir.path_join("saved.png"))
+	game.action("continue")
+	await capture(dir.path_join("resume.png"))
 	game.mode = "draft"
 	game.offers = [2,3,6]
 	await capture(dir.path_join("draft.png"))
 	game.mode = "result"
 	await capture(dir.path_join("result.png"))
+	game.action("loadout")
+	game.page = 3
+	await capture(dir.path_join("gems.png"))
+	game.rope_tab = true
+	await capture(dir.path_join("ropes.png"))
+	game.action("lore")
+	game.profile.discovered = (1<<19)-1
+	game.lore_open = 1
+	for id in [3,14,16,17,18]:
+		game.lore_index = id
+		await capture(dir.path_join("boss%d.png" % id))
 	game.sound.stop_all()
 	game.set_process(false)
 	await create_timer(0.2).timeout

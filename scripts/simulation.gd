@@ -9,13 +9,47 @@ const STONE = [
 	{"damage":0.82,"radius":0.88,"mass":0.7},
 	{"damage":1.4,"radius":1.18,"mass":1.4},
 	{"damage":1.2,"radius":1.05,"mass":0.94},
-	{"damage":1.05,"radius":1.12,"mass":1.08},
-	{"damage":1.18,"radius":1.0,"mass":0.87}]
+	{"damage":1.05,"radius":1.12,"mass":1.08,"blast":1},
+	{"damage":1.18,"radius":1.0,"mass":0.87,"chill":1},
+	{"damage":1.26,"radius":0.9,"mass":0.72},
+	{"damage":1.38,"radius":1.25,"mass":1.32},
+	{"damage":1.24,"radius":1.06,"mass":0.83,"chill":1},
+	{"damage":1.32,"radius":1.09,"mass":1.11,"blast":2},
+	{"damage":1.55,"radius":1.1,"mass":1.24,"boss":0.35},
+	{"damage":1.45,"radius":1.19,"mass":0.91,"chill":2},
+	{"damage":1.62,"radius":1.05,"mass":1.08,"critical":0.4},
+	{"damage":1.5,"radius":1.29,"mass":1.18,"blast":3},
+	{"damage":1.68,"radius":1.12,"mass":0.92,"chill":1,"blast":2},
+	{"damage":1.88,"radius":1.3,"mass":1.45,"boss":0.5},
+	{"damage":1.71,"radius":1.23,"mass":0.83,"critical":0.6},
+	{"damage":1.84,"radius":1.22,"mass":1.05,"chill":2,"blast":3},
+	{"damage":2.05,"radius":1.35,"mass":1.2,"blast":4,"boss":0.65},
+	{"damage":2.22,"radius":1.28,"mass":1.0,"chill":2,"blast":5,"critical":0.5}]
 const ROPE = [
 	{"length":1.0,"retention":0.0},{"length":0.88,"retention":-0.0006},
 	{"length":1.16,"retention":0.0004},{"length":1.27,"retention":-0.0003},
-	{"length":1.05,"retention":0.0005},{"length":1.12,"retention":0.0001}]
-const RADII = [9.0,9.0,13.0,21.0,9.0,9.0,13.0,11.0,10.0,14.0,10.0,10.0]
+	{"length":1.05,"retention":0.0005,"cut":1},{"length":1.12,"retention":0.0001,"guard":0.14},
+	{"length":1.16,"retention":0.0006,"flick":0.1},
+	{"length":1.22,"retention":0.0007,"cut":2},
+	{"length":1.1,"retention":0.0008,"guard":0.18},
+	{"length":1.3,"retention":0.0004,"magnet":60},
+	{"length":1.2,"retention":0.0008,"flick":0.14,"cut":2},
+	{"length":1.34,"retention":0.0005,"cut":3},
+	{"length":1.15,"retention":0.001,"guard":0.2,"magnet":80},
+	{"length":1.29,"retention":0.0008,"cut":4,"flick":0.15},
+	{"length":1.38,"retention":0.0009,"guard":0.15,"cut":3},
+	{"length":1.23,"retention":0.001,"flick":0.2,"guard":0.2},
+	{"length":1.32,"retention":0.001,"magnet":110,"cut":5},
+	{"length":1.43,"retention":0.001,"cut":5,"guard":0.2},
+	{"length":1.37,"retention":0.0012,"flick":0.2,"cut":7},
+	{"length":1.48,"retention":0.0012,"guard":0.24,"cut":8,"magnet":125}]
+const BOSSES = [3,16,17,18]
+const TITLES = ["FURNACE WARDEN","GLASS ORACLE","THE ANVIL","STORM REGENT"]
+const POINTS = [100,160,240,1500,180,120,280,200,220,250,240,260,215,250,310,270,1800,2100,2500]
+var xp = 0
+var paid_xp = 0
+var rank_bonus = 0
+const RADII = [9.0,9.0,13.0,21.0,9.0,9.0,13.0,11.0,10.0,14.0,10.0,10.0,10.0,10.0,12.0,11.0,20.0,22.0,21.0]
 var layouts = []
 var pillars: Array[Rect2] = []
 var profile = {}
@@ -39,7 +73,7 @@ var wave = 0
 const BASE_HP = 500
 const ARMOR = 50
 const CONTACT = 3
-const SPECIAL = [0,5,0,7,5,0,6,0,6,7,5,6]
+const SPECIAL = [0,5,0,7,5,0,6,0,6,7,5,6,6,7,0,5,7,7,7]
 var hp = BASE_HP
 var max_hp = BASE_HP
 var changes = []
@@ -101,6 +135,9 @@ func start(which: int, settings: Dictionary, sandbox := false):
 	practice = sandbox
 	flick_cd = 0.0
 	profile = settings
+	xp = 0
+	paid_xp = 0
+	rank_bonus = mini(50,settings.get("xp",0)/500)
 	dirty = false
 	perks.fill(0)
 	bonus_reach = 1.0
@@ -231,6 +268,9 @@ func resolve_motion(p: Vector2, v: Vector2, radius: float, bounce: float):
 		if into<0: resolved_vel -= normal*into*(1+bounce)
 
 func health(kind: int, w: int) -> float:
+	return base_health(kind,w)*(1.0+maxi(0,w-5)*0.018)
+
+func base_health(kind: int, w: int) -> float:
 	match kind:
 		1: return 3+w*0.3
 		2: return 7+w*0.5
@@ -243,6 +283,13 @@ func health(kind: int, w: int) -> float:
 		5: return 2+w*0.2
 		6: return 8+w*0.4
 		7: return 5+w*0.3
+		12: return 3+w*0.26
+		13: return 4+w*0.3
+		14: return 6+w*0.32
+		15: return 5+w*0.36
+		16: return 40+w*2.8
+		17: return 50+w*3
+		18: return 56+w*3.2
 	return 2+w*0.25
 
 func discover(kind: int):
@@ -264,7 +311,7 @@ func spawn_enemy(kind: int, p: Vector2, amount: float):
 		"lock":0.0,"wind":0.0,"rush":0.0,"target":p,"route":Vector2.ZERO,"blocked":false,
 		"think":rng.randf()*0.12,"push":Vector2.ZERO,"side":rng.randi_range(0,1)*2-1,
 		"chill":0.0,"snare":0.0,"birth":0.4,"elite":0,"enraged":false})
-	if kind==3: boss_alive = true
+	if kind in BOSSES: boss_alive = true
 
 func spawn_wave():
 	wave += 1
@@ -274,11 +321,15 @@ func spawn_wave():
 	for i in range(mini(wave-1,9)):
 		pool.append([1,4,5,2,8,7,9,6,10][i])
 	if wave>=5: pool.append(11)
+	for i in range(4):
+		if wave>=4+i*2: pool.append(12+i)
+	var boss_index = maxi(0,wave/6-1)%BOSSES.size()
 	var count = mini(24,4+wave) if not boss else mini(14,3+wave/2)
 	for i in range(count):
 		var k = pool[rng.randi_range(0,pool.size()-1)]
-		if i==0: k = 3 if boss else [0,1,4,5,8,3,9,6,10,11,7,2][(wave-1)%12]
+		if i==0: k = BOSSES[boss_index] if boss else [0,1,4,5,8,2,9,6,10,11,7,2][(wave-1)%12]
 		if i==1 and wave>2: k = [8,9,10,11][(wave-3)%4]
+		if i==2 and wave>=4: k = 12+((wave-4)/2)%4
 		var p = Vector2.ZERO
 		var fallback = Vector2.ZERO
 		var max_distance = 0.0
@@ -291,12 +342,12 @@ func spawn_wave():
 			if p.distance_to(player)>135 and not enemies.any(func(e): return e.pos.distance_to(p)<26): break
 		if p.distance_to(player)<135: p = fallback
 		var elite = 0
-		if k!=3 and wave>=5 and i%8==2:
+		if k not in BOSSES and wave>=5 and i%8==2:
 			elite = 1 if (wave+i/8)%2 else 2
 		spawn_enemy(k,p,health(k,wave)*(1.55 if elite==2 else 1.0))
 		enemies.back().elite = elite
 		burst(p,Color("#f16b38"),8,40)
-	tell("FURNACE WARDEN" if boss else "WAVE %02d" % wave,1.2)
+	tell(TITLES[boss_index] if boss else "WAVE %02d" % wave,1.2)
 	events.append("boss" if boss else "wave")
 
 func next_floor():
@@ -364,12 +415,23 @@ func simulate_rope(dt: float):
 			old[i] = resolved_pos-resolved_vel
 	stone_speed = rope[LINKS].distance_to(old[LINKS])/dt
 
+func flick_delay():
+	return 0.6-ROPE[profile.rope_equipped].get("flick",0.0)-profile.get("quick",0)*0.03
+
+func combo_window():
+	return 2.2+0.4*perks[6]+profile.get("chain",0)*0.25
+
+func reward(points: int):
+	var multiplier = 1.0+maxi(0,wave-1)*0.085
+	earned += roundi(points*multiplier*(1+rank_bonus*0.01+profile.get("bounty",0)*0.05))
+	xp += roundi(points*multiplier*0.6*(1+profile.get("study",0)*0.06))
+
 func flick_rope(direction: Vector2):
 	if flick_cd>0 or result!="" or draft_due: return
-	flick_cd = 0.6
+	flick_cd = flick_delay()
 	events.append("melee")
 	var side = Vector2(-direction.y,direction.x)
-	var impulse = (direction+side*0.8).normalized()*2.5
+	var impulse = (direction+side*0.8).normalized()*(2.5+profile.get("snap",0)*0.25)
 	old[LINKS] = rope[LINKS]-impulse
 
 func defeat(index: int, via_dash: bool):
@@ -380,19 +442,19 @@ func defeat(index: int, via_dash: bool):
 	elif practice or profile.dash_unlocked: dash_ready = true
 	combo += 1
 	best_combo = maxi(combo,best_combo)
-	combo_time = 2.2+0.4*perks[6]
-	var points = [100,160,240,1500,180,120,280,200,220,250,240,260][e.kind]
+	combo_time = combo_window()
+	var points = POINTS[e.kind]
 	if e.elite: points *= 2
 	score += points*mini(combo,5)
-	earned += points/10+perks[6]*2
+	reward(points/10+perks[6]*2)
 	burst(e.pos,Color("#f3be63") if via_dash else Color("#f16b38"),22,95)
 	flashes.append({"pos":e.pos,"ttl":0.22,"size":RADII[e.kind]*1.8,"color":Color("#ffac54")})
 	events.append("break")
-	if e.kind==3: boss_alive = false
-	if not practice and pickups.size()<4 and (e.kind==3 or rng.randf()<0.018): pickups.append({"pos":e.pos})
+	if e.kind in BOSSES: boss_alive = false
+	if not practice and pickups.size()<4 and (e.kind in BOSSES or rng.randf()<0.018): pickups.append({"pos":e.pos})
 	enemies.remove_at(index)
 	if e.kind==7:
-		for j in [-1,1]: spawn_enemy(5,project_point(e.pos+Vector2(j*12,0),9),2)
+		for j in [-1,1]: spawn_enemy(5,project_point(e.pos+Vector2(j*12,0),9),health(5,wave))
 
 func change_hp(amount: int):
 	var before = hp
@@ -403,7 +465,7 @@ func change_hp(amount: int):
 func hurt(amount := CONTACT):
 	if invulnerable>0 or practice or hp<=0: return
 	change_hp(-amount)
-	invulnerable = 0.38
+	invulnerable = 0.38+0.04*profile.get("ward",0)
 	camera_shake = 0.18
 	burst(player,Color("#f16b38"),12,70)
 	if hp<=0:
@@ -416,9 +478,10 @@ func spark(p,size,color):
 
 func update_enemies(dt: float):
 	var tip = rope[LINKS]
-	var splash = perks[3]+(1 if profile.stone_equipped==4 else 0)
-	var chill = perks[4]+(1 if profile.stone_equipped==5 else 0)
-	var snare = 1+profile.get("barbs",0)+perks[5]+(1 if profile.rope_equipped==4 else 0)
+	var stone = STONE[profile.stone_equipped]
+	var splash = perks[3]+stone.get("blast",0)+profile.get("burst",0)*0.35
+	var chill = perks[4]+stone.get("chill",0)+profile.get("freeze",0)*0.15
+	var snare = 1+profile.get("barbs",0)+perks[5]+ROPE[profile.rope_equipped].get("cut",0)
 	for i in range(enemies.size()-1,-1,-1):
 		var e = enemies[i]
 		var radius = RADII[e.kind]
@@ -429,21 +492,21 @@ func update_enemies(dt: float):
 		e.birth -= dt
 		if e.birth>0: continue
 		if dash_time>0 and player.distance_to(e.pos)<radius+8:
-			if e.kind!=3:
+			if e.kind not in BOSSES:
 				defeat(i,true)
 				continue
 			if not e.get("dashed",false):
 				e.dashed = true
-				e.hp -= 14
+				e.hp -= 14+profile.get("ram",0)*3
 				e.lock = 0.18
 				if e.hp<=0:
 					defeat(i,true)
 					continue
 		if dash_time<=0: e.dashed = false
-		if e.kind==3 and not e.enraged and e.hp<=e.max_hp*0.5:
+		if e.kind in BOSSES and not e.enraged and e.hp<=e.max_hp*0.5:
 			e.enraged = true
 			spark(e.pos,55,Color("#f16b38"))
-			tell("WARDEN / OVERHEAT",1)
+			tell(TITLES[BOSSES.find(e.kind)]+" / OVERHEAT",1)
 		e.lock -= dt
 		e.timer -= dt
 		e.chill -= dt
@@ -456,14 +519,16 @@ func update_enemies(dt: float):
 		if not e.get("dash_only",false) and snare>0 and stone_speed>58 and e.snare<=0 and e.pos.distance_to(player)<link_length()*LINKS+radius:
 			for j in range(1,LINKS):
 				if rope[j].distance_squared_to(e.pos)<pow(radius+1,2):
-					e.snare = 0.6
+					e.snare = 0.6-profile.get("saw",0)*0.05
 					e.hp -= 0.42*snare
 					burst(rope[j],Color("#73e4ca"),4,40)
 					break
 		if not e.get("dash_only",false) and e.lock<=0 and tip.distance_to(e.pos)<radius+stone_radius() and stone_speed>58:
 			var impact = clampf(stone_speed/65,1,3.6)*(1+profile.stone_tier*0.32)*STONE[profile.stone_equipped].damage
 			impact *= 1+0.22*perks[0]
-			if stone_speed>=215: impact *= 1+profile.get("fracture",0)*0.16
+			if stone_speed>=215: impact *= 1+profile.get("fracture",0)*0.16+stone.get("critical",0.0)
+			if e.kind in BOSSES: impact *= 1+profile.get("slayer",0)*0.1+stone.get("boss",0.0)
+			if e.elite: impact *= 1+profile.get("breaker",0)*0.15
 			e.hp -= impact
 			e.lock = 0.27
 			e.chill = 0.65*chill
@@ -536,7 +601,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, reeling := false):
 	if not practice and enemies.is_empty():
 		if cleared<wave:
 			cleared = wave
-			earned += 15+wave*2
+			reward(15+wave*2)
 			bolts.clear()
 			rings.clear()
 			if not profile.dash_unlocked:
@@ -572,7 +637,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, reeling := false):
 			for j in range(enemies.size()-1,-1,-1):
 				var e = enemies[j]
 				if b.pos.distance_to(e.pos)<RADII[e.kind]+4:
-					e.hp -= 5+2*perks[7]
+					e.hp -= 5+2*perks[7]+profile.get("mirror",0)*2
 					b.life = 0
 					if e.hp<=0: defeat(j,false)
 					break
@@ -590,10 +655,11 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, reeling := false):
 	for i in range(pickups.size()-1,-1,-1):
 		var distance = player.distance_to(pickups[i].pos)
 		if hp>=max_hp: continue
-		if distance<40+profile.get("magnet",0)*32+perks[7]*24:
+		var pull = 40 if practice else 40+profile.get("magnet",0)*32+perks[7]*24+ROPE[profile.rope_equipped].get("magnet",0)
+		if distance<pull:
 			pickups[i].pos = pickups[i].pos.move_toward(player,180*dt)
 		if distance<15:
-			change_hp(ARMOR)
+			change_hp(ARMOR+profile.get("repair",0)*5)
 			pickups.remove_at(i)
 			events.append("heal")
 	for i in range(particles.size()-1,-1,-1):
@@ -605,7 +671,7 @@ func tick(dt: float, input: Vector2, dash_pressed: bool, reeling := false):
 
 func parry() -> bool:
 	if parry_cooldown>0 or result!="": return false
-	parry_time = 0.24+(0.14 if profile.rope_equipped==5 else 0)
+	parry_time = 0.24+ROPE[profile.rope_equipped].get("guard",0.0)
 	parry_cooldown = maxf(0.4,0.95-0.08*profile.get("guard",0))
 	events.append("guard")
 	return true

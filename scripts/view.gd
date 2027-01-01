@@ -11,10 +11,11 @@ const MUTED = Color("#b09a7a")
 const ACCENT = Color("#e58442")
 const GOLD = Color("#f3be63")
 const EMBER = Color("#f16b38")
-const ART_NAMES = ["hero","crawler","charger","brute","warden","spitter","stalker","sentinel","splitter",
+const ART_NAMES = ["hero","crawler","charger","brute","roster","gems","spitter","stalker","sentinel","splitter",
 	"portrait","stamp","backdrop","font","stone_0","stone_1","stone_2","stone_3",
 	"arena_0","arena_1","arena_2","arena_3","arena_4","arena_5","arena_6","arena_7"]
-const ENEMIES = ["CRAWLER","CHARGER","BRUTE","WARDEN","SPITTER","STALKER","SENTINEL","SPLITTER","HARPOON","KILN","PRISM","VEIL"]
+const ENEMIES = ["CRAWLER","CHARGER","BRUTE","WARDEN","SPITTER","STALKER","SENTINEL","SPLITTER","HARPOON","KILN","PRISM","VEIL",
+	"FUSE","LANCER","MENDER","GYRO","GLASS ORACLE","THE ANVIL","STORM REGENT"]
 const ENEMY_ART = ["crawler","charger","brute","warden","spitter","stalker","sentinel","splitter"]
 const LORE = [
 	["A restless scavenger closes in.","Circle and sweep the stone."],
@@ -28,18 +29,35 @@ const LORE = [
 	["Leads your movement, then dives.","Reverse when its line appears."],
 	["Marks a pulse on the floor.","Leave the gold target circle."],
 	["Strafes and fires three bolts.","Parry the centre bolt with K."],
-	["Blinks to the violet sigil.","Sweep the mark as it arrives."]]
+	["Blinks to the violet sigil.","Sweep the mark as it arrives."],
+	["Rushes close and emits a ring.","Back out or parry the pulse."],
+	["Aims a single high-speed bolt.","Cross the line before it fires."],
+	["Repairs nearby regular enemies.","Hunt the green cross first."],
+	["Fires in four directions.","Stand between the four lanes."],
+	["Alternates slow and fast bolts.","More spokes below half health.","Cross one gap at a time."],
+	["Marks three shockwave centers.","Adds a ring below half health.","Move along the open axis."],
+	["Dives between two wing shots.","Calls Fuses below half health.","Dodge across the gold line."]]
 const LEVELS = ["ASH FOUNDRY","TIDE ENGINE","AMETHYST","BRASS MILL","FROST LINE","RED CHAPEL","MOSS GARDEN","STAR COURT"]
-const STONE_NAMES = ["BASALT","FLINT","OBSIDIAN","CINDERITE","SUNBURST","RIME"]
-const ROPE_NAMES = ["HEMP","IRON CHAIN","SILKLINE","COIL CABLE","BRIAR","AEGIS"]
-const STONE_DESC = ["Balanced swing","Light, fast, -18% hit","Heavy, +40% hit","Agile, +20% hit","Blast on impact","Chills targets"]
-const ROPE_DESC = ["Balanced reach","Tight, -12% reach","Smooth, +16% reach","Long, +27% reach","+0.42 rope damage","Parry +0.14 sec"]
-const GEAR_COSTS = [0,160,320,500,700,850]
+const STONE_NAMES = ["BASALT","FLINT","OBSIDIAN","CINDERITE","SUNBURST","RIME",
+	"JADE","COPPER","SLEET","RUBY","PYRITE","GLACIER","AMETHYST","ACID CORE","OPAL","MAGMA","COMET","FROSTFIRE","RED GIANT","SOLARIS"]
+const ROPE_NAMES = ["HEMP","IRON CHAIN","SILKLINE","COIL CABLE","BRIAR","AEGIS",
+	"WHIPCORD","SAWWIRE","HALO","TRACTOR","QUICKSILK","RAZOR","LIFELINE","VIPER","BASTION","REFLEX","HARVEST","RAMPART","TEMPEST","WORLD TREE"]
+const STONE_DESC = ["Balanced swing","Light, fast, -18% hit","Heavy, +40% hit","Agile, +20% hit","Blast on impact","Chills targets",
+	"Agile, +26% impact","Wide, +38% impact","Chill / +24% hit","Blast 2 / +32% hit","Boss damage +35%","Chill 2 / +45% hit",
+	"Fast hits +40%","Blast 3 / +50% hit","Chill and blast 2","Boss damage +50%","Fast hits +60%","Chill 2 / blast 3","Boss +65% / blast 4","Chill 2 / blast 5"]
+const ROPE_DESC = ["Balanced reach","Tight, -12% reach","Smooth, +16% reach","Long, +27% reach","+0.42 rope damage","Parry +0.14 sec",
+	"Flick -0.1 sec","Cut +2 / reach +22%","Parry +0.18 sec","Pickup range +60","Cut +2 / rapid flick","Cut +3 / reach +34%","Parry +0.2s / pull +80",
+	"Cut +4 / rapid flick","Cut +3 / parry +0.15s","Quick flick and parry","Cut +5 / pull +110","Cut +5 / reach +43%","Cut +7 / rapid flick","Cut +8 / reach +48%"]
+const GEAR_COSTS = [0,160,320,500,700,850,1100,1450,1800,2250,2750,3400,4200,5100,6200,7500,9100,11000,13500,16500]
 const TEAL = Color("#6fe0c8")
 const LIGHTS = [Color("#ffab40"),Color("#70f9dc"),Color("#f2aaff"),Color("#ffd559"),
 	Color("#99eaff"),Color("#ff8190"),Color("#c0f454"),Color("#ffe3ad")]
-const CORD = [Color("#c08a4a"),Color("#a7aeb4"),Color("#58c6bf"),Color("#d16c42"),Color("#de6b94"),Color("#84aafa")]
-const TIERS = ["stone_tier","fracture","magnet","rope_tier","barbs","guard"]
+const CORD = [Color("#c08a4a"),Color("#a7aeb4"),Color("#58c6bf"),Color("#d16c42"),Color("#de6b94"),Color("#84aafa"),
+	Color("#91e98e"),Color("#ef7752"),Color("#fdd87c"),Color("#7cbbff"),Color("#bcc7df"),
+	Color("#d84256"),Color("#85f0c6"),Color("#bdf462"),Color("#ac90e9"),Color("#f4b6dc"),
+	Color("#fe9d52"),Color("#4aa3ef"),Color("#cf79ff"),Color("#ffd031")]
+const TIERS = ["stone_tier","fracture","magnet","rope_tier","barbs","guard",
+	"quick","snap","chain","saw","ward","repair","mirror","ram","burst","freeze","breaker","slayer","bounty","study"]
 const PRICES = [100,250,500,800,1200]
 const UPGRADES = [
 	["CORE","Larger stone, +32% impact"],
@@ -47,7 +65,30 @@ const UPGRADES = [
 	["LODESTONE","+32 pickup range"],
 	["BRAID","More reach and momentum"],
 	["BARBS","+0.42 fast rope damage"],
-	["GUARD","Parry cooldown -0.08s"]]
+	["GUARD","Parry cooldown -0.08s"],
+	["QUICKDRAW","Flick cooldown -0.03s"],
+	["SNAP","Flick impulse +10% base"],
+	["CHAIN","Combo window +0.25s"],
+	["SAW","Rope hit delay -0.05s"],
+	["WARD","Hit protection +0.04s"],
+	["REPAIR","Armor restores +5 HP"],
+	["MIRROR","Reflected shots +2 damage"],
+	["RAM","Dash vs bosses +3 damage"],
+	["BURST","Splash power +0.35"],
+	["FREEZE","Chill time +0.1s"],
+	["BREAKER","+15% vs elites"],
+	["SLAYER","+10% vs bosses"],
+	["BOUNTY","+5% cinder rewards"],
+	["STUDY","+6% XP rewards"]]
+var page = 0
+var rank_notice = 0.0
+var saved_run = ""
+var saved_wave = 0
+var saved_area = 0
+
+func upgrade_cost(index,rank):
+	return PRICES[rank]+maxi(0,index-5)*25*(rank+1)
+
 const PERKS = [
 	["HEAVY CORE","Stone hits deal","+22% base damage."],
 	["LONG ARM","Extend your rope","by another 8%."],
@@ -86,6 +127,17 @@ func load_art():
 	preload("res://scripts/sprites.gd").build(art)
 	for key in ART_NAMES:
 		art[key] = load("res://assets/art/"+key+".png")
+	for row in range(8):
+		for f in range(4):
+			var tile = AtlasTexture.new()
+			tile.atlas = art.roster
+			tile.region = Rect2(f*56,row*56,56,56)
+			art["foe%d_%d" % [3 if row==0 else row+11,f]] = tile
+	for i in range(14):
+		var gem = AtlasTexture.new()
+		gem.atlas = art.gems
+		gem.region = Rect2(i*18,0,18,18)
+		art["stone_%d" % (6+i)] = gem
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	font_image = art.font.get_image()
 
@@ -113,7 +165,13 @@ func text_texture(line: String) -> ImageTexture:
 		if code<0 or code>=95: continue
 		var src = Rect2i((code%16)*6,int(code/16)*8,6,8)
 		image.blit_rect(font_image,src,Vector2i(i*6,0))
-		if line[i]==",":
+		if line[i]=="&":
+			image.fill_rect(Rect2i(i*6,0,6,8),Color.TRANSPARENT)
+			var rows = [12,18,20,8,21,18,13]
+			for y in range(7):
+				for x in range(5):
+					if rows[y] & (16>>x): image.set_pixel(i*6+x,y,Color.WHITE)
+		elif line[i]==",":
 			image.fill_rect(Rect2i(i*6+2,5,1,2),Color.WHITE)
 			image.set_pixel(i*6+1,7,Color.WHITE)
 		elif line[i]=="'": image.fill_rect(Rect2i(i*6+2,0,1,2),Color.WHITE)
@@ -180,10 +238,11 @@ func _draw():
 			"guide": guide_view()
 			"lore": lore_view()
 			"pause": pause_view()
+			"exit_run","replace_run": confirm_view()
 			"result": result_view()
-	if alert_time>0 and mode in ["forge","loadout"]:
-		box(Rect2(142,18,181,20),INK)
-		center(alert_text,24,GOLD,1,232)
+	if alert_time>0:
+		box(Rect2(115,18,250,20),INK)
+		center(alert_text,24,GOLD)
 	if profile.get("show_fps",false):
 		box(Rect2(407,1,72,15),LINE)
 		box(Rect2(408,2,70,13),INK)
@@ -225,7 +284,7 @@ func world_view():
 	for f in sim.flashes:
 		draw_arc(f.pos-offset,f.size*(1-f.ttl/0.22),0,TAU,32,Color(f.color,f.ttl*4),2)
 	for i in range(1,sim.trail.size()):
-		draw_line(sim.trail[i-1]-offset,sim.trail[i]-offset,Color(CORD[profile.rope_equipped],i*0.045),1+i*0.56)
+		draw_line(sim.trail[i-1]-offset,sim.trail[i]-offset,Color(CORD[sim.profile.rope_equipped],i*0.045),1+i*0.56)
 	for p in sim.pickups:
 		var q = p.pos-offset+Vector2(0,sin(clock*4)*1.5)
 		draw_circle(q,12,Color(TEAL,0.17))
@@ -247,16 +306,22 @@ func world_view():
 				draw_arc(t,56 if e.kind==9 else 18,0,TAU,36,color,1)
 				draw_arc(t,20*e.wind,0,TAU,24,color,2)
 				if e.kind==11: draw_dashed_line(t,t+e.dir*64,color,1,4)
-			elif e.kind in [1,4,8,10] or e.enraged:
+			elif e.kind==17:
+				for mark in e.marks: draw_arc(mark-offset,68,0,TAU,44,GOLD,1)
+			elif e.kind in [12,14]:
+				draw_arc(p,82 if e.kind==12 else 98,0,TAU,44,EMBER if e.kind==12 else TEAL,1)
+			elif e.kind==15:
+				for j in range(4): draw_dashed_line(p,p+e.dir.rotated(PI/2*j)*76,ACCENT,1,5)
+			elif e.kind in [1,4,8,10,13,18] or (e.kind==3 and e.enraged):
 				for a in ([-0.32,0,0.32] if e.kind==10 else [0]):
-					draw_dashed_line(p,p+e.dir.rotated(a)*96,Color("#ef9861"),1,4)
+					draw_dashed_line(p,p+e.dir.rotated(a)*(255 if e.kind==13 else 145 if e.kind==18 else 96),Color("#ef9861"),1,4)
 		if not Rect2(-28,-28,536,326).has_point(p):
 			var d = (p-Vector2(240,135)).normalized()
 			var edge = Vector2(240,135)+d*minf(229/maxf(0.001,absf(d.x)),105/maxf(0.001,absf(d.y)))
-			draw_colored_polygon(PackedVector2Array([edge+d*4,edge-d*3+d.orthogonal()*3,edge-d*3-d.orthogonal()*3]),GOLD if e.kind==3 else EMBER)
+			draw_colored_polygon(PackedVector2Array([edge+d*4,edge-d*3+d.orthogonal()*3,edge-d*3-d.orthogonal()*3]),GOLD if e.kind in Sim.BOSSES else EMBER)
 			continue
 		var tex = foe_texture(e)
-		var angle = (sim.player-e.pos).angle()-PI/2 if e.kind<8 else 0.0
+		var angle = (sim.player-e.pos).angle()-PI/2 if e.kind<8 and e.kind!=3 else 0.0
 		if e.birth>0:
 			draw_arc(p,r+e.birth*35,0,TAU,24,Color(GOLD,e.birth*2),1)
 		if e.elite==2:
@@ -273,7 +338,7 @@ func world_view():
 		draw_set_transform(p,angle,Vector2(1-stretch,1+stretch)*scale_by)
 		draw_texture(tex,-tex.get_size()/2,foe_tint(e))
 		draw_set_transform(Vector2.ZERO,0,Vector2.ONE)
-		if e.hp<e.max_hp or e.kind==3:
+		if e.hp<e.max_hp or e.kind in Sim.BOSSES:
 			box(Rect2(p.x-12,p.y-r-7,24,3),INK)
 			box(Rect2(p.x-11,p.y-r-6,22*clampf(e.hp/e.max_hp,0,1),1),EMBER)
 	for b in sim.bolts:
@@ -286,14 +351,14 @@ func world_view():
 			var b = sim.rope[i].floor()-offset
 			draw_line(a,b,INK,5)
 			draw_circle(b,2,INK)
-			var rope_color = CORD[profile.rope_equipped]
+			var rope_color = CORD[sim.profile.rope_equipped]
 			draw_line(a,b,rope_color,3)
 			draw_circle(b,1,rope_color)
 			draw_rect(Rect2(b-Vector2.ONE,Vector2(1,1)),GOLD)
 		if sim.rope.size()>0:
 			var tip = sim.rope[Sim.LINKS].floor()-offset
 			var tangent = sim.unit(sim.rope[Sim.LINKS]-sim.rope[Sim.LINKS-1])
-			sprite("stone_%d" % profile.stone_equipped,tip,sim.stone_radius()/7.0,tangent.angle()-PI/2)
+			sprite("stone_%d" % sim.profile.stone_equipped,tip,sim.stone_radius()/7.0,tangent.angle()-PI/2)
 	if sim.parry_time>0: draw_arc(sim.player-offset,24,0,TAU,32,TEAL,2)
 	if sim.dash_time>0: draw_circle(sim.player-offset,13,Color("#c08a4a"))
 	var hero_p = sim.player.floor()-offset
@@ -324,7 +389,7 @@ func world_view():
 		center(label,q.y,TEAL if n.amount>0 else Color("#ff8c71"),1,q.x)
 
 func foe_texture(e):
-	if e.kind<8: return art[ENEMY_ART[e.kind]]
+	if e.kind<8 and e.kind!=3: return art[ENEMY_ART[e.kind]]
 	return art["foe%d_%d" % [e.kind,int(e.phase*1.7)%4]]
 
 func foe_tint(e):
@@ -405,20 +470,27 @@ func title_view():
 			var vy = -20-absf(cos(i*24.7))*90
 			var p = Vector2(145+sin(i*17.2)*40+vx*age,88+vy*age+65*age*age)
 			box(Rect2(p,Vector2(2,2) if age<0.2 else Vector2.ONE),GOLD if i%3==0 else EMBER)
+	var has_run = saved_run!=""
 	var play = Rect2(16,114,190,31)
 	box(Rect2(16,117,190,31),Color("#a5452a"))
 	box(play,Color("#ffdf93") if play.has_point(pointer) else GOLD)
 	draw_colored_polygon(PackedVector2Array([Vector2(25,123),Vector2(34,129),Vector2(25,136)]),INK)
-	txt("ENDLESS",Vector2(43,123),INK,2)
+	txt("CONTINUE" if has_run else "ENDLESS",Vector2(43,123),INK,2)
 	box(Rect2(155,121,44,17),INK)
 	txt("ENTER",Vector2(162,126),GOLD)
-	buttons.append({"rect":play,"action":"endless"})
-	button(Rect2(16,154,190,23),"TUTORIAL","train","T")
+	buttons.append({"rect":play,"action":"continue" if has_run else "endless"})
+	if has_run:
+		txt("WAVE %02d" % saved_wave,Vector2(18,103),TEAL)
+
+		button(Rect2(16,154,93,23),"NEW RUN","endless")
+		button(Rect2(113,154,93,23),"TUTORIAL","train","T")
+	else: button(Rect2(16,154,190,23),"TUTORIAL","train","T")
+	txt("V2.0.0",Vector2(18,94),MUTED)
 	for i in range(4):
 		var row = [["FORGE","forge","F"],["EQUIPMENT","loadout","E"],["LORE BOOK","lore","L"],["SETTINGS","settings","O"]][i]
 		button(Rect2(16+(i%2)*97,181+(i/2)*26,93,22),row[0],row[1],row[2])
 	box(Rect2(223,0,1,233),LINE)
-	txt("STARTING ARENA",Vector2(240,15),tint)
+	txt("NEW RUN ARENA" if has_run else "STARTING ARENA",Vector2(240,15),tint)
 	txt("%02d / %02d" % [area+1,LEVELS.size()],Vector2(356,15),MUTED)
 	var stage = Rect2(239,32,225,132)
 	box(stage.grow(2),tint.darkened(0.38))
@@ -445,9 +517,13 @@ func title_view():
 	box(Rect2(0,235,480,35),Color("#100e16"))
 	box(Rect2(0,235,480,1),LINE)
 	for i in range(3):
-		var x = 17+i*118
+		var x = 12+i*82
 		txt(["BEST WAVE","HIGH SCORE","CINDERS"][i],Vector2(x,242),MUTED)
 		txt(str([profile.endless_best,profile.best,profile.cinders][i]),Vector2(x,254),TEAL if i==2 else GOLD)
+	txt("LV %d" % (1+profile.xp/500),Vector2(264,242),TEAL)
+	txt("%d/500 XP" % (profile.xp%500),Vector2(264,254),TEXT)
+	box(Rect2(264,264,74,2),LINE)
+	box(Rect2(264,264,74*(profile.xp%500)/500.0,2),TEAL)
 	button(Rect2(354,243,61,20),"GUIDE","guide","H")
 	button(Rect2(420,243,45,20),"QUIT","quit")
 
@@ -506,14 +582,19 @@ func hud():
 		txt("%07d" % sim.score,Vector2(209,7))
 		txt("+%d C" % sim.earned,Vector2(277,7),TEAL)
 		txt("LEFT %02d" % sim.enemies.size(),Vector2(348,7),MUTED)
+		if not profile.show_fps: txt("+%d XP" % sim.xp,Vector2(410,7),TEAL)
+		if rank_notice>0:
+			box(Rect2(151,223,178,18),INK)
+			center("LEVEL %d  /  +%d%% CINDERS" % [1+profile.xp/500,mini(50,profile.xp/500)],228,TEAL)
 	if sim.combo>=2:
 		box(Rect2(6,26,56,16),INK)
 		txt("X%d" % mini(sim.combo,5),Vector2(11,30),GOLD)
-		box(Rect2(28,32,29*sim.combo_time/(2.2+0.4*sim.perks[6]),3),EMBER)
+		box(Rect2(28,32,29*sim.combo_time/sim.combo_window(),3),EMBER)
 	if sim.boss_alive:
 		for e in sim.enemies:
-			if e.kind==3:
+			if e.kind in Sim.BOSSES:
 				box(Rect2(148,23,184,5),INK)
+				if sim.message_time<=0: center(ENEMIES[e.kind],30,GOLD)
 				box(Rect2(150,24,180*clampf(e.hp/e.max_hp,0,1),3),EMBER)
 				break
 	if sim.hp<=sim.max_hp*0.2 and sim.invulnerable>0 and profile.lighting:
@@ -521,60 +602,88 @@ func hud():
 	box(Rect2(0,251,W,19),INK)
 	box(Rect2(0,251,W,1),LINE)
 	txt("REEL" if sim.reel>0 else "SWING",Vector2(8,257),TEAL if sim.reel>0 else MUTED)
-	box(Rect2(45,265,98*(1-sim.flick_cd/0.6),1),TEAL)
+	box(Rect2(45,265,98*(1-sim.flick_cd/sim.flick_delay()),1),TEAL)
 	box(Rect2(45,258,98,5),LINE)
 	box(Rect2(45,258,98*clampf(sim.stone_speed/260,0,1),5),GOLD if sim.stone_speed>58 else MUTED)
 	txt("K / PARRY",Vector2(162,257),TEAL if sim.parry_cooldown<=0 else MUTED)
 	box(Rect2(223,258,47,5),LINE)
-	box(Rect2(223,258,47*clampf(1-sim.parry_cooldown/(0.95-profile.guard*0.08),0,1),5),TEAL)
+	box(Rect2(223,258,47*clampf(1-sim.parry_cooldown/(0.95-sim.profile.guard*0.08),0,1),5),TEAL)
 	if sim.practice and lesson.step!=4:
 		txt("SPACE / DASH IN LESSON 5" if lesson.step<4 else "SPACE / DASH",Vector2(293,257),MUTED)
 	else: txt(("SPACE / DASH READY" if sim.dash_ready else "KILL TO RECHARGE DASH") if profile.dash_unlocked or sim.practice else "CLEAR WAVE 1 FOR DASH",Vector2(293,257),GOLD if sim.dash_ready else MUTED)
-	if sim.wave==1 and not profile.dash_unlocked and sim.message_time<=0:
+	if sim.wave==1 and not profile.dash_unlocked and sim.message_time<=0 and rank_notice<=0:
 		box(Rect2(92,231,296,14),Color(INK,0.85))
 		center("HOLD SHIFT TO REEL IN / CLICK TO FLICK",234,TEXT)
 	if sim.message_time>0:
 		box(Rect2(113,34,254,17),Color(INK,0.87))
 		center(sim.message,39,GOLD)
 
-func forge_view():
+func confirm_view():
+	var replace = mode=="replace_run"
+	panel(Rect2(65,38,350,194))
+	center("START OVER?" if replace else "SAVE & QUIT?",57,GOLD,2)
+	var wave = saved_wave if replace and saved_run!="" else sim.wave
+	var area = saved_area if replace and saved_run!="" else sim.level
+	center("%s  /  WAVE %02d" % [LEVELS[area],wave],84,TEAL)
+	if replace:
+		center("Starting over will erase this run.",106)
+		center("Banked XP and cinders are safe.",119,MUTED)
+		button(Rect2(98,148,284,26),"LOSE PROGRESS AND START NEW RUN","replace")
+	else:
+		center("Save to continue from this moment.",101)
+		center("Exiting loses the run and unbanked rewards.",113,MUTED)
+		button(Rect2(98,132,284,24),"SAVE & QUIT","suspend","ENTER")
+		button(Rect2(98,161,284,24),"EXIT RUN / LOSE PROGRESS","discard")
+	button(Rect2(98,190,284,24),"CANCEL","cancel_exit","ESC")
+
+func shop_header(forge):
 	panel(Rect2(12,9,456,252))
-	txt("FORGE",Vector2(26,22),GOLD,2)
-	txt("CINDERS %d" % profile.cinders,Vector2(330,26),TEAL)
-	for i in range(6):
-		var y = 44+i*30
+	txt("FORGE" if forge else "EQUIPMENT",Vector2(26,20),GOLD,2)
+	txt("%d CINDERS" % profile.cinders,Vector2(340,24),TEAL)
+	if forge:
+		txt(["FOUNDATIONS","HANDLING","SURVIVAL","MASTERY"][page],Vector2(27,49),GOLD)
+		txt("FIVE RANKS EACH",Vector2(147,49),MUTED)
+	else:
+		button(Rect2(24,41,124,21),"STONES","gear_tab:stone")
+		button(Rect2(154,41,124,21),"ROPES","gear_tab:rope")
+		box(Rect2(154 if rope_tab else 24,41,124,2),TEAL)
+	button(Rect2(301,41,46,21),"PREV","page:-1")
+	center("%d / 4" % (page+1),48,GOLD,1,375)
+	button(Rect2(405,41,46,21),"NEXT","page:1")
+	button(Rect2(24,230,116,22),"BACK","title","ESC")
+	button(Rect2(146,230,146,22),"EQUIPMENT" if forge else "FORGE","loadout" if forge else "forge")
+	button(Rect2(298,230,152,22),"NEW RUN" if saved_run!="" else "PLAY ENDLESS","endless")
+
+func forge_view():
+	shop_header(true)
+	for j in range(5):
+		var i = page*5+j
+		var y = 67+j*32
 		var t = profile[TIERS[i]]
-		var color = GOLD if i<3 else TEAL
+		var color = GOLD if i%2==0 else TEAL
 		box(Rect2(25,y,427,1),LINE)
 		txt(UPGRADES[i][0],Vector2(26,y+6),color)
-		for j in range(5): box(Rect2(26+j*12,y+18,10,3),color if j<t else LINE)
+		for rank in range(5): box(Rect2(26+rank*12,y+19,10,3),color if rank<t else LINE)
 		txt(UPGRADES[i][1],Vector2(106,y+11))
-		button(Rect2(326,y+4,124,22),"MAXED" if t>=5 else "UPGRADE %d" % PRICES[t],"upgrade:"+TIERS[i])
-	button(Rect2(24,230,145,22),"BACK","title","ESC")
-	button(Rect2(180,230,130,22),"EQUIPMENT","loadout")
-	button(Rect2(320,230,130,22),"PLAY ENDLESS","endless")
+		button(Rect2(326,y+5,124,22),"MAXED" if t>=5 else "UPGRADE %d" % upgrade_cost(i,t),"upgrade:"+TIERS[i])
 
 func loadout_view():
-	panel(Rect2(12,9,456,252))
-	txt("EQUIPMENT",Vector2(26,21),GOLD,2)
-	txt("CINDERS %d" % profile.cinders,Vector2(330,25),TEAL)
-	button(Rect2(24,42,210,21),"STONES","gear_tab:stone")
-	button(Rect2(241,42,210,21),"ROPES","gear_tab:rope")
-	box(Rect2(241 if rope_tab else 24,42,210,2),TEAL)
-	for i in range(6):
-		var y = 66+i*27
+	shop_header(false)
+	for j in range(5):
+		var i = page*5+j
+		var y = 67+j*32
 		var owned = profile.rope_owned if rope_tab else profile.stone_owned
 		var equipped = profile.rope_equipped if rope_tab else profile.stone_equipped
+		box(Rect2(25,y,427,1),LINE)
 		if rope_tab:
-			for j in range(6):
-				draw_circle(Vector2(30+j*4,y+13+sin(j)*4),2,CORD[i])
-		else: sprite("stone_%d" % i,Vector2(40,y+13),1.1)
-		txt(ROPE_NAMES[i] if rope_tab else STONE_NAMES[i],Vector2(62,y+9),GOLD)
-		txt(ROPE_DESC[i] if rope_tab else STONE_DESC[i],Vector2(142,y+9),TEXT)
-		button(Rect2(312,y+2,139,22),"EQUIPPED" if equipped==i else "EQUIP" if owned & (1<<i) else "BUY %d" % GEAR_COSTS[i],"gear:%d" % i)
-	button(Rect2(24,230,145,22),"BACK","title","ESC")
-	button(Rect2(180,230,130,22),"FORGE","forge")
-	button(Rect2(320,230,130,22),"PLAY ENDLESS","endless")
+			for t in range(8):
+				draw_circle(Vector2(27+t*3,y+15+sin(t)*4),2,CORD[i])
+		else: sprite("stone_%d" % i,Vector2(38,y+16),1.25)
+		txt(ROPE_NAMES[i] if rope_tab else STONE_NAMES[i],Vector2(58,y+7),GOLD)
+		var stat = "REACH %d%%" % roundi(Sim.ROPE[i].length*100) if rope_tab else "HIT %d%%" % roundi(Sim.STONE[i].damage*100)
+		txt(stat,Vector2(58,y+18),MUTED)
+		txt(ROPE_DESC[i] if rope_tab else STONE_DESC[i],Vector2(136,y+12),TEXT)
+		button(Rect2(312,y+5,139,22),"EQUIPPED" if equipped==i else "EQUIP" if owned & (1<<i) else "BUY %d" % GEAR_COSTS[i],"gear:%d" % i)
 
 func guide_view():
 	panel(Rect2(17,12,446,246))
@@ -583,10 +692,10 @@ func guide_view():
 		["SWING","Circle with WASD. Hold Shift to reel in. Click to flick."],
 		["DASH","Clear wave 1 to unlock Space. Dash kills never refill it."],
 		["PARRY","K or right click returns bolts and blocks expanding rings."],
-		["TEMPER","New perk and arena every 3 waves. Warden every 6."],
+		["TEMPER","New perk and arena every 3 waves. Boss every 6."],
 		["ELITES","Ember trails mean speed. Teal shields mean extra HP."],
-		["FORGE","Bank cinders each wave. Buy upgrades between runs."],
-		["ARMOR","Start at 500 HP. Green shields restore up to 50 HP."]]
+		["FORGE","Bank XP and cinders on clears. Buy gear between runs."],
+		["RANK","500 XP per level. Each adds 1% cinders up to 50%."]]
 	for i in range(rows.size()):
 		txt(rows[i][0],Vector2(35,48+i*25),TEAL)
 		txt(rows[i][1],Vector2(35,59+i*25))
@@ -599,13 +708,16 @@ func lore_view():
 	if lore_open<0.98: return
 	box(Rect2(239,18,2,230),LINE)
 	var found = 0
-	for i in range(12):
+	for i in range(ENEMIES.size()):
+		if profile.discovered & (1<<i): found += 1
+	var start = (lore_index/10)*10
+	for i in range(start,mini(ENEMIES.size(),start+10)):
 		var known = profile.discovered & (1<<i)
-		if known: found += 1
-		var y = 36+i*16
-		button(Rect2(26,y,198,15),"%02d  %s" % [i+1,ENEMIES[i] if known else "UNDISCOVERED"],"entry:%d" % i)
+		var y = 36+(i-start)*17
+		button(Rect2(26,y,198,16),"%02d  %s" % [i+1,ENEMIES[i] if known else "UNDISCOVERED"],"entry:%d" % i)
 		if i==lore_index: box(Rect2(28,y+1,3,13),TEAL)
-	txt("LORE BOOK / %d OF 12" % found,Vector2(27,21),GOLD)
+	txt("LORE BOOK / %d OF %d" % [found,ENEMIES.size()],Vector2(27,21),GOLD)
+	button(Rect2(26,208,198,19),"NEXT PAGE" if start==0 else "PREVIOUS PAGE","book_page","1 / 2" if start==0 else "2 / 2")
 	button(Rect2(26,231,198,19),"BACK","title","ESC")
 	var k = lore_index
 	if not (profile.discovered & (1<<k)):
@@ -614,7 +726,7 @@ func lore_view():
 		return
 	center(ENEMIES[k],28,GOLD,2,351)
 	var tex = foe_texture({"kind":k,"phase":clock*4})
-	var size = tex.get_size()*minf(2.6,68.0/tex.get_height())
+	var size = tex.get_size()*minf(2.6,(148.0 if k in [12,13,14,15] else 85.0)/tex.get_height())
 	draw_texture_rect(tex,Rect2(Vector2(351,85)-size/2,size),false)
 	txt("HP %.2f  HIT 3%s" % [sim.health(k,1),"  SPECIAL %d" % Sim.SPECIAL[k] if Sim.SPECIAL[k] else ""],Vector2(252,128),MUTED)
 	txt("BEHAVIOR",Vector2(252,148),ACCENT)
@@ -642,6 +754,7 @@ func draft_view():
 		buttons.append({"rect":r,"action":"pick:%d" % i})
 	center("ALL PICKS RESTORE AT LEAST 10 HP",222,MUTED)
 	center("NEXT ARENA  /  "+LEVELS[(sim.level+1)%LEVELS.size()],239,TEAL)
+	button(Rect2(384,231,83,22),"EXIT","leave","ESC")
 
 
 
@@ -689,7 +802,7 @@ func pause_view():
 	center("PAUSED",43,GOLD,2)
 	center("TUTORIAL" if sim.practice else LEVELS[sim.level]+" / WAVE %02d" % sim.wave,67)
 	center("KILLS %d   PARRIES %d" % [sim.kills,sim.parries],83,TEAL)
-	center("PRACTICE ONLY" if sim.practice else "RESTART OR EXIT BANKS CINDERS",99,MUTED)
+	center("PRACTICE ONLY" if sim.practice else "XP +%d   /   CINDERS +%d" % [sim.xp,sim.earned],99,MUTED)
 	if sim.cleared>=3:
 		panel(Rect2(6,58,105,151))
 		txt("RUN PERKS",Vector2(16,72),TEAL)
@@ -706,7 +819,8 @@ func result_view():
 	center("RUN OVER",34,GOLD,2)
 	center("WAVE %02d   /   SCORE %07d" % [sim.wave,sim.score],61)
 	center("%d KILLS   %d PARRIES   X%d BEST CHAIN" % [sim.kills,sim.parries,sim.best_combo],81,MUTED)
-	center("+%d CINDERS" % sim.earned,103,TEAL,2)
+	var rewards = "+%d CINDERS  +%d XP" % [sim.earned,sim.xp]
+	center(rewards,103,TEAL,2 if rewards.length()<=23 else 1)
 	button(Rect2(116,133,248,23),"RUN AGAIN","restart","ENTER")
 	button(Rect2(116,160,248,23),"FORGE","forge")
 	button(Rect2(116,187,248,23),"EQUIPMENT","loadout")

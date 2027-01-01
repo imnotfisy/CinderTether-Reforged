@@ -30,7 +30,7 @@ func run():
 	check(game.mode=="lore" and game.lore_index==4 and (game.profile.discovered & 16)!=0,"lore")
 	game.set_physics_process(false)
 	game.action("title")
-	game.import_profile({"stone_tier":3.0,"rope_owned":15,"rope_equipped":3,"cinders":50000,"story_done":15})
+	game.import_profile({"stone_tier":3.0,"rope_owned":15,"rope_equipped":3,"cinders":500000,"story_done":15})
 	check(game.profile.rope_equipped==3 and not game.profile.has("story_done"),"legacy profile")
 	for k in game.TIERS:
 		for i in range(6): game.action("upgrade:"+k)

@@ -4,9 +4,9 @@ extends RefCounted
 # precedence over the grid, which is only used for obstructed approaches.
 var grids = {}
 var obstacles = []
-const SPEED = [38,50,28,33,34,65,26,37,52,38,43,60]
-const RANGE = [0,130,0,175,182,0,115,0,145,185,180,140]
-const DELAY = [0,2.5,0,2.25,2.0,0,3.6,0,2.4,3.3,3,2.8]
+const SPEED = [38,50,28,33,34,65,26,37,52,38,43,60,64,35,37,43,41,30,50]
+const RANGE = [0,130,0,175,182,0,115,0,145,185,180,140,66,245,240,165,235,220,210]
+const DELAY = [0,2.5,0,2.25,2.0,0,3.6,0,2.4,3.3,3,2.8,2.1,2.7,3.7,2.1,2.35,2.8,2.65]
 
 func rebuild(pillars):
 	grids.clear()
@@ -86,7 +86,8 @@ func steer(sim,e,radius):
 	e.push = push.limit_length(1.6)
 
 func shoot(sim,e,dir,speed):
-	sim.bolts.append({"pos":e.pos,"damage":sim.SPECIAL[e.kind],"vel":dir*speed,"life":2.8})
+	var scale = 1.0+minf(0.4,maxi(0,sim.wave-1)*0.009)
+	sim.bolts.append({"pos":e.pos,"damage":sim.SPECIAL[e.kind],"vel":dir*speed*scale,"life":2.8})
 
 func decide(sim,e,dt,radius):
 	var k = e.kind
@@ -104,7 +105,7 @@ func decide(sim,e,dt,radius):
 	if e.wind>0:
 		e.wind -= dt
 		if e.wind<=0:
-			e.timer = DELAY[k]
+			e.timer = DELAY[k]/(1.0+minf(0.42,sim.wave*0.012))
 			match k:
 				1,8: e.rush = 0.45
 				3:
@@ -124,12 +125,45 @@ func decide(sim,e,dt,radius):
 					e.pos = e.target
 					sim.burst(e.pos,Color("#d7a2ff"),14,50)
 					e.rush = 0.29
+				12:
+					sim.pulse(e.pos,sim.SPECIAL[k],82)
+					e.vel = -e.dir*180
+				13:
+					shoot(sim,e,e.dir,213)
+				14:
+					for ally in sim.enemies:
+						if ally!=e and ally.kind not in sim.BOSSES and ally.hp>0 and ally.pos.distance_to(e.pos)<98:
+							ally.hp = minf(ally.max_hp,ally.hp+2.5)
+							sim.spark(ally.pos,14,Color("#86ef9a"))
+					sim.spark(e.pos,98,Color("#86ef9a"))
+				15:
+					for j in range(4): shoot(sim,e,e.dir.rotated(j*PI/2),101)
+				16:
+					# Alternating spokes leave moving gaps in the Oracle's volley.
+					var n = 12 if e.enraged else 8
+					for j in range(n):
+						shoot(sim,e,e.dir.rotated((j+e.side*0.25)*TAU/n),125 if j%2 else 77)
+					e.side *= -1
+					if e.enraged: e.timer *= 0.66
+				17:
+					for mark in e.marks: sim.pulse(mark,sim.SPECIAL[k],68)
+					if e.enraged: sim.pulse(e.pos,sim.SPECIAL[k],150)
+				18:
+					e.rush = 0.62
+					for sign in [-1,1]:
+						shoot(sim,e,e.dir.rotated(sign*0.42),134)
+						if e.enraged and sim.enemies.size()<18:
+							sim.spawn_enemy(12,sim.project_point(e.pos+e.dir.orthogonal()*sign*32,10),sim.health(12,sim.wave))
 			sim.events.append("bolt")
 		return Vector2.ZERO
-	if e.timer<=0 and RANGE[k]>0 and d<RANGE[k] and (not e.blocked or k in [6,9,11]):
-		e.wind = 0.85 if k in [3,9,11] else 0.55
+	if e.timer<=0 and RANGE[k]>0 and d<RANGE[k] and (not e.blocked or k in [6,9,11,14,17]):
+		e.wind = 0.85 if k in [3,9,11,13,16,17,18] else 0.55
 		e.target = sim.project_point(sim.player+sim.velocity*(0.22 if k in [8,9,10] else 0.0),8)
 		e.dir = sim.unit(e.target-e.pos)
+		if k==17:
+			e.marks = []
+			for j in [-1,0,1]:
+				e.marks.append(sim.project_point(e.target+j*e.dir.orthogonal()*78,6))
 		if k==11:
 			e.target = sim.project_point(sim.player+Vector2(-toward.y,toward.x)*e.side*76,radius)
 			e.dir = sim.unit(sim.player-e.target)
@@ -139,8 +173,8 @@ func decide(sim,e,dt,radius):
 	var left = Vector2(-toward.y,toward.x)*e.side
 	if e.blocked and e.route!=Vector2.ZERO:
 		wish = sim.unit(e.route-e.pos)
-	elif k in [4,9,10]:
-		wish = (toward*clampf((d-117)/43,-1,1)+left*(0.74 if k==10 else 0.28)).limit_length(1)
+	elif k in [4,9,10,13,14,15,16]:
+		wish = (toward*clampf((d-(175 if k==13 else 117))/43,-1,1)+left*(0.74 if k==10 else 0.28)).limit_length(1)
 	elif k in [5,8]:
 		wish = (toward+left*minf(0.8,d/115)).normalized()
 	elif k==0:

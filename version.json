@@ -1,8 +1,8 @@
 {
-  "version": "1.0.0",
+  "version": "2.0.0",
   "platform": "windows-x64",
-  "download_url": "https://github.com/imnotfisy/CinderTether-Reforged/releases/download/v1.0.0/CinderTether-Reforged-v1.0.0-Windows-Release.zip",
-  "release_url": "https://github.com/imnotfisy/CinderTether-Reforged/releases/tag/v1.0.0",
-  "sha256": "345c1740c79ef32f820c35ce3df68a8700cf233db25fe0fe83431f7331777e4f",
-  "size_bytes": 53436997
+  "download_url": "https://github.com/imnotfisy/CinderTether-Reforged/releases/download/v2.0.0/CinderTether-Reforged-v2.0.0-Windows-Release.zip",
+  "release_url": "https://github.com/imnotfisy/CinderTether-Reforged/releases/tag/v2.0.0",
+  "sha256": "9a1a3a9f7495cdc9cb370b00b9f1b98f408983928661f46fe42dd1b3f37128ea",
+  "size_bytes": 52316443
 }
